@@ -1,4 +1,4 @@
-# Blog
+# Blog <!-- omit from toc -->
 
 Pieter Viljoen's blog, and the tooling that builds, verifies, and deploys it.
 
@@ -42,6 +42,8 @@ See [Release History][history] for complete release notes and older versions.
 - [Configuration](#configuration)
 - [Questions or Issues](#questions-or-issues)
 - [Development Environment Setup](#development-environment-setup)
+- [3rd Party Tools](#3rd-party-tools)
+- [License](#license)
 
 ## Overview
 
@@ -209,7 +211,7 @@ EXPECT_RELEASE="$RELEASE" checks/check-live-urls.sh "$SITE_BASE_URL"
 
 The deploy root and the base URL come from a file per environment in `~/.secrets/`, named `blog_<server>_<environment>.env`, copied from [example.env][env-example] and selected with `ENV_FILE`. Make each one mode 600, since `make-release.sh` refuses a file that group or other can read. `~/.secrets/blog_local_production.env` is the one read when `ENV_FILE` is unset. The real files live on the host, never in this checkout.
 
-## 3rd Party Tools <!-- omit from toc -->
+## 3rd Party Tools
 
 | Tool | Role |
 | --- | --- |
@@ -217,7 +219,7 @@ The deploy root and the base URL come from a file per environment in `~/.secrets
 | [Hugo][hugo-link] | Static site generator. |
 | [PaperMod][papermod-link] | Hugo theme. |
 
-## License <!-- omit from toc -->
+## License
 
 Licensed under the [MIT License][license]\
 ![GitHub License][license-shield]
