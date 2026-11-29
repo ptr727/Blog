@@ -215,6 +215,7 @@ The deploy root and the base URL come from a file per environment in `~/.secrets
 
 The third-party tools, libraries, and actions this project depends on.
 
+- [brotli][brotli-link]: Compression algorithm and command-line tool.
 - [Caddy][caddy-link]: Web server.
 - [chetan/git-restore-mtime-action][chetan-git-restore-mtime-action-link]: GitHub action that restores file modification times from git history.
 - [Codecov][codecov-link]: Coverage reporting service.
@@ -231,6 +232,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [jq][jq-link]: JSON processor.
 - [markdownlint-cli2][markdownlint-cli2-link]: Markdown linter.
 - [mypy][mypy-link]: Static type checker for Python.
+- [Nerdbank.GitVersioning][nerdbank-gitversioning-link]: Version computation from git height.
 - [PaperMod][papermod-link]: Hugo theme.
 - [Pillow][pillow-link]: Imaging library for Python.
 - [Playwright][playwright-link]: Browser automation framework.
@@ -296,6 +298,7 @@ Licensed under the [MIT License][license]\
 <!-- External -->
 
 [blog-link]: https://blog.insanegenius.com
+[brotli-link]: https://github.com/google/brotli
 [caddy-link]: https://caddyserver.com
 [chetan-git-restore-mtime-action-link]: https://github.com/chetan/git-restore-mtime-action
 [codecov-link]: https://about.codecov.io/
@@ -313,6 +316,7 @@ Licensed under the [MIT License][license]\
 [jq-link]: https://jqlang.org/
 [markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
 [mypy-link]: https://mypy-lang.org/
+[nerdbank-gitversioning-link]: https://github.com/dotnet/Nerdbank.GitVersioning
 [papermod-link]: https://github.com/adityatelange/hugo-PaperMod
 [pillow-link]: https://python-pillow.org/
 [playwright-link]: https://playwright.dev/
