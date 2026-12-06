@@ -7,6 +7,15 @@ set -uo pipefail
 
 usage() {
 	echo "usage: $0 <base-url> | --print-sample"
+	echo "       exits 64 only on a refused argument, which changes nothing"
+}
+
+# 64 is EX_USAGE from sysexits.h, reserved for a refused argument.
+# Nothing here runs under set -e, so a command's status reaches the exit only through an explicit exit, and none passes one on.
+refuse() {
+	[ "$#" -eq 0 ] || printf '%s\n' "$@" >&2
+	usage >&2
+	exit 64
 }
 
 # Help is answered wherever it appears, before the count is checked.
@@ -20,25 +29,14 @@ for arg in "$@"; do
 done
 PRINT_SAMPLE=''
 BASE="${1:-}"
-if [ "$#" -gt 1 ]; then
-	echo "unexpected argument: $2" >&2
-	usage >&2
-	exit 2
-fi
+[ "$#" -le 1 ] || refuse "unexpected argument: $2"
 case "$BASE" in
 --print-sample)
 	PRINT_SAMPLE=1
 	BASE=''
 	;;
-'')
-	usage >&2
-	exit 2
-	;;
--*)
-	echo "unknown option: $BASE" >&2
-	usage >&2
-	exit 2
-	;;
+'') refuse ;;
+-*) refuse "unknown option: $BASE" ;;
 esac
 BASE="${BASE%/}"
 
