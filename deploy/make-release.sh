@@ -426,14 +426,20 @@ echo "==> pruning to the newest $KEEP_RELEASES releases"
 mapfile -t all < <(find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -n | cut -d' ' -f2-)
 target="$(basename "$(readlink "$ROOT/current")")"
 removed=0
+# A removal cut short leaves a release missing files under a fresh mtime, which would then sort newest.
+# So each pruned release leaves releases/ by one rename, and the next run clears what an interrupt left here.
+pruned="${ROOT:?}/.pruned"
+run_child rm -rf -- "$pruned"
+mkdir "$pruned"
 if [ "${#all[@]}" -gt "$KEEP_RELEASES" ]; then
 	for old in "${all[@]:0:$((${#all[@]} - KEEP_RELEASES))}"; do
 		# Never prune the release current points at, whatever the sort order says.
 		[ "$old" = "$target" ] && continue
-		run_child rm -rf "${ROOT:?}/releases/$old"
+		mv -T "$ROOT/releases/$old" "$pruned/$old"
 		removed=$((removed + 1))
 	done
 fi
+run_child rm -rf -- "$pruned"
 
 # A prune that silently keeps everything is a disk-full outage later.
 remaining=$(find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d | wc -l)

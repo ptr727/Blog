@@ -7,6 +7,7 @@ rsync. The stub named by HANG_AT records its process ID and then blocks. So the
 signal lands at a known step rather than wherever the timing puts it.
 """
 
+import contextlib
 import os
 import pathlib
 import shutil
@@ -23,6 +24,16 @@ COPIED = ("deploy/make-release.sh", "lib/fleet/sh/secrets.sh")
 
 PREVIOUS = "releases/previous"
 
+# Enough older releases that the run reaches its prune with something to remove.
+OLDER = tuple(f"older{index:02d}" for index in range(10))
+
+FIXTURES = {
+    "deploy/Caddyfile": "# release @@RELEASE@@\n",
+    "deploy/maps/example.map": "/old /new\n",
+    "sites/viljoen.family/index.html": "<html></html>\n",
+    "sites/viljoen.family/af/index.html": "<html></html>\n",
+}
+
 STUBS = {
     "hugo": """#!/bin/sh
 if [ "$1" = config ]; then
@@ -38,14 +49,29 @@ fi
 """,
     "uv": "#!/bin/sh\nexit 0\n",
     "rsync": """#!/bin/sh
-for dest; do :; done
-mkdir -p "$dest"
-echo '<html></html>' >"$dest/partial.html"
-if [ "$HANG_AT" = rsync ]; then
+if [ "$HANG_AT" = rsync ] || [ "$FAIL_AT" = rsync ]; then
+    for dest; do :; done
+    mkdir -p "$dest"
+    echo '<html></html>' >"$dest/partial.html"
+    [ "$FAIL_AT" != rsync ] || exit 23
     echo $$ >"$READY"
     exec sleep 60
 fi
-[ "$FAIL_AT" != rsync ] || exit 23
+exec "$REAL_RSYNC" "$@"
+""",
+    "rm": """#!/bin/sh
+if [ "$HANG_AT" = prune ]; then
+    for last; do :; done
+    case "$last" in
+    */.pruned)
+        if [ -d "$last" ]; then
+            echo $$ >"$READY"
+            exec sleep 60
+        fi
+        ;;
+    esac
+fi
+exec "$REAL_RM" "$@"
 """,
 }
 
@@ -86,6 +112,10 @@ class MakeReleaseInterruptTests(unittest.TestCase):
             target = self.tree / path
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(REPO / path, target)
+        for path, body in FIXTURES.items():
+            target = self.tree / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body)
         static = self.tree / "static" / "page.txt"
         static.parent.mkdir()
         static.write_text("static\n")
@@ -113,6 +143,11 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         previous.mkdir(parents=True)
         (previous / "index.html").write_text("<html></html>\n")
         (self.root / "current").symlink_to(PREVIOUS)
+        for age, name in enumerate(OLDER):
+            older = self.root / "releases" / name
+            (older / "site").mkdir(parents=True)
+            dated = day_ago - (len(OLDER) - age) * 3600
+            os.utime(older, (dated, dated))
 
         env_file = base / "staging.env"
         env_file.write_text(
@@ -124,9 +159,21 @@ class MakeReleaseInterruptTests(unittest.TestCase):
             ENV_FILE=str(env_file),
             HOME=str(home),
             MTIME_RESTORED="1",
+            NO_LINK_DEST="1",
             PATH=f"{stubs}{os.pathsep}{os.environ.get('PATH', '')}",
             READY=str(self.ready),
+            REAL_RM=self.real(stubs, "rm"),
+            REAL_RSYNC=self.real(stubs, "rsync"),
         )
+
+    def real(self, stubs: pathlib.Path, name: str) -> str:
+        """The command a stub delegates to, found before the stubs join PATH so it never calls itself."""
+        found = shutil.which(name)
+        if found is None:
+            return ""
+        if not os.path.isabs(found) or os.path.samefile(found, stubs / name):
+            self.fail(f"{name} resolves to {found}, not to a real command")
+        return found
 
     def interrupt(self, hang_at: str, sent: signal.Signals) -> str:
         """Run the script until the stub at hang_at blocks, send it the signal, and return its stderr."""
@@ -170,15 +217,17 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         return output
 
     def stop_group(self, process: subprocess.Popen[bytes]) -> None:
-        if process.poll() is None:
+        """Kill whatever is left in the run's group, since a stub the script failed to stop outlives it."""
+        with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
-            process.wait(timeout=30)
+        process.wait(timeout=30)
+
+    def releases(self) -> list[str]:
+        return sorted(path.name for path in (self.root / "releases").iterdir())
 
     def assert_root_unchanged(self) -> None:
         self.assertEqual(os.readlink(self.root / "current"), PREVIOUS)
-        self.assertEqual(
-            sorted(p.name for p in (self.root / "releases").iterdir()), ["previous"]
-        )
+        self.assertEqual(self.releases(), sorted([*OLDER, "previous"]))
         self.assertFalse((self.root / ".current.tmp").is_symlink())
 
     def test_sigterm_while_installing_removes_the_partial_release(self) -> None:
@@ -186,6 +235,10 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         self.assert_root_unchanged()
 
     def test_sigint_while_installing_removes_the_partial_release(self) -> None:
+        if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:
+            self.skipTest(
+                "SIGINT is ignored here, and bash cannot trap a signal ignored at its start"
+            )
         self.interrupt("rsync", signal.SIGINT)
         self.assert_root_unchanged()
 
@@ -206,6 +259,19 @@ class MakeReleaseInterruptTests(unittest.TestCase):
     def test_sigterm_while_building_stops_the_build(self) -> None:
         self.interrupt("hugo", signal.SIGTERM)
         self.assert_root_unchanged()
+
+    def test_sigterm_while_pruning_keeps_the_new_release_live(self) -> None:
+        if not self.env["REAL_RSYNC"]:
+            self.skipTest("a run that reaches its prune needs rsync")
+        self.interrupt("prune", signal.SIGTERM)
+        self.assertEqual(os.readlink(self.root / "current"), "releases/interrupted")
+        self.assertTrue((self.root / "current" / "site" / "index.html").is_file())
+        self.assertFalse((self.root / ".current.tmp").is_symlink())
+        releases = self.releases()
+        self.assertIn("interrupted", releases)
+        self.assertLessEqual(len(releases), len(OLDER))
+        for name in releases:
+            self.assertTrue((self.root / "releases" / name / "site").is_dir(), name)
 
 
 if __name__ == "__main__":
