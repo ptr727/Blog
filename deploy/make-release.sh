@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: deploy/make-release.sh [deploy-root] [version]
 
-set -euo pipefail
+set -Eeuo pipefail
 
 # Directories this script creates come from mkdir and inherit the caller's umask.
 # Under umask 077 they land 700, and Caddy runs as an unrelated user that cannot then traverse them.
@@ -118,6 +118,57 @@ command -v uv >/dev/null || {
 	exit 1
 }
 
+pids=()
+n=0
+# Each is set only once this run creates the path, so the cleanup never removes what an earlier run made.
+release_dir=""
+current_tmp=""
+
+# An unfinished release blocks a rerun under the same version, so a failed run removes it as an interrupted one does.
+# A release current already names is live, and stays.
+cleanup() {
+	if [ -n "$current_tmp" ]; then
+		rm -f -- "$current_tmp"
+	fi
+	if [ -n "$release_dir" ] && [ "$(readlink "$ROOT/current" 2>/dev/null || :)" != "releases/$VERSION" ]; then
+		rm -rf -- "$release_dir"
+	fi
+}
+
+# A background child starts with SIGINT ignored, so the children get SIGTERM whichever signal arrived.
+on_signal() {
+	local signal="$1" status="$2" deadline
+	if [ "${#pids[@]}" -gt 0 ]; then
+		kill "${pids[@]}" 2>/dev/null || :
+		deadline=$((SECONDS + 10))
+		while kill -0 "${pids[@]}" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do
+			sleep 0.1 || :
+		done
+		if kill -0 "${pids[@]}" 2>/dev/null; then
+			kill -s KILL "${pids[@]}" 2>/dev/null || :
+		fi
+		wait "${pids[@]}" || :
+	fi
+	echo "make-release.sh: interrupted by SIG$signal" >&2
+	trap - "$signal"
+	kill -s "$signal" "$$"
+	exit "$status"
+}
+
+trap cleanup EXIT
+trap 'on_signal INT 130' INT
+trap 'on_signal TERM 143' TERM
+
+# A trap runs only once a foreground command returns, while a trapped signal ends a wait at once.
+run_child() {
+	local i="$n"
+	"$@" &
+	pids[n]=$!
+	n=$((n + 1))
+	wait "${pids[i]}"
+	unset 'pids[i]'
+}
+
 cd "$REPO"
 
 # Git stores no mtimes, so a checkout stamps every file with the moment it was written.
@@ -174,7 +225,7 @@ else
 	fi
 
 	echo "==> restoring file mtimes with ${MTIME_CMD[*]} $mtime_version"
-	"${MTIME_CMD[@]}" static
+	run_child "${MTIME_CMD[@]}" static
 fi
 
 # The restore is asserted because a failing one reports success and does nothing.
@@ -223,15 +274,15 @@ else
 fi
 
 echo "==> building"
-rm -rf public
-hugo --gc --minify --panicOnWarning
+run_child rm -rf public
+run_child hugo --gc --minify --panicOnWarning
 
 echo "==> verifying the URL contract"
 # Each gate runs through uv on the line .python-version selects, never on whatever python3 this host ships.
-uv run --no-project checks/url_parity_gate.py public
+run_child uv run --no-project checks/url_parity_gate.py public
 
 echo "==> verifying the Content-Security-Policy"
-uv run --no-project checks/csp_gate.py public
+run_child uv run --no-project checks/csp_gate.py public
 
 echo "==> precompressing"
 # Text only, because JPEG, PNG, and MP4 are already compressed.
@@ -281,6 +332,7 @@ if [ -e "$STAGE" ]; then
 	exit 1
 fi
 mkdir -p "$ROOT/releases"
+release_dir="$STAGE"
 
 # Hard-link unchanged files so the static tree is stored once across the retained releases.
 mkdir -p "$STAGE"
@@ -304,13 +356,13 @@ echo "==> installing release $VERSION"
 # --chmod normalizes modes, because Caddy runs as an unrelated user and reads through the world bits alone.
 # --no-g lets the setgid parent assign the group rather than stamping the source group onto the tree.
 # D2755 keeps setgid, so the group propagates below the first directory rsync creates.
-rsync -a --no-g --chmod=D2755,F644 --delete "${LINK_SITE[@]}" public/ "$STAGE/site/"
-rsync -a --no-g --chmod=D2755,F644 --delete "${LINK_MAPS[@]}" "$REPO/deploy/maps/" "$STAGE/maps/"
+run_child rsync -a --no-g --chmod=D2755,F644 --delete "${LINK_SITE[@]}" public/ "$STAGE/site/"
+run_child rsync -a --no-g --chmod=D2755,F644 --delete "${LINK_MAPS[@]}" "$REPO/deploy/maps/" "$STAGE/maps/"
 install -m 644 "$REPO/deploy/Caddyfile" "$STAGE/Caddyfile"
 
 # The family site is served by its own host block in the Caddyfile, from this tree.
 # It is a few small files, so it is copied whole rather than hard-linked.
-rsync -a --no-g --chmod=D2755,F644 --delete --exclude README.md "$REPO/sites/viljoen.family/" "$STAGE/family/"
+run_child rsync -a --no-g --chmod=D2755,F644 --delete --exclude README.md "$REPO/sites/viljoen.family/" "$STAGE/family/"
 precompress "$STAGE/family"
 # The rsync above succeeds on an empty source, and the host block would then serve nothing.
 for page in index.html af/index.html; do
@@ -365,8 +417,9 @@ fi
 # Replacing an existing symlink to a directory in place is not atomic and can put the new link inside the old target.
 # A temporary link renamed over the old one is a single rename, so a request never sees a half-written current.
 echo "==> swapping current -> releases/$VERSION"
-ln -sfn "releases/$VERSION" "$ROOT/.current.tmp"
-mv -Tf "$ROOT/.current.tmp" "$ROOT/current"
+current_tmp="$ROOT/.current.tmp"
+ln -sfn "releases/$VERSION" "$current_tmp"
+mv -Tf "$current_tmp" "$ROOT/current"
 
 echo "==> pruning to the newest $KEEP_RELEASES releases"
 # The release id is a caller-supplied argument, so a short SHA sorts unrelated to age.
@@ -377,7 +430,7 @@ if [ "${#all[@]}" -gt "$KEEP_RELEASES" ]; then
 	for old in "${all[@]:0:$((${#all[@]} - KEEP_RELEASES))}"; do
 		# Never prune the release current points at, whatever the sort order says.
 		[ "$old" = "$target" ] && continue
-		rm -rf "${ROOT:?}/releases/$old"
+		run_child rm -rf "${ROOT:?}/releases/$old"
 		removed=$((removed + 1))
 	done
 fi
