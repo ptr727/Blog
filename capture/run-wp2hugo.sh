@@ -8,21 +8,41 @@
 # The selection cannot be reimplemented in shell: the test is that ONE item carries both post_type=post and status=publish, where two greps over a whole file would accept the media-only export.
 set -Eeuo pipefail
 
+usage() {
+	echo "usage: $0"
+	echo "       converts the export build_redirects.py selects under CAPTURE_ROOT"
+	echo "       exits 64 only on a refused argument, which changes nothing"
+}
+
+# 64 is EX_USAGE from sysexits.h, reserved for a refused argument.
+refusing=0
+refuse() {
+	echo "$1" >&2
+	usage >&2
+	refusing=1
+	exit 64
+}
+
+# Under set -e a failed command's status becomes the script's, so a 64 not from refuse leaves as 1.
+on_exit() {
+	local status=$?
+	if [ "$status" -eq 64 ] && [ "$refusing" -eq 0 ]; then
+		exit 1
+	fi
+}
+
+trap on_exit EXIT
+
 # Arguments are checked before CAPTURE_ROOT is read, so --help answers where none is set.
 for arg in "$@"; do
 	case "$arg" in
 	-h | --help)
-		echo "usage: $0"
-		echo "       converts the export build_redirects.py selects under CAPTURE_ROOT"
+		usage
 		exit 0
 		;;
 	esac
 done
-if [ "$#" -gt 0 ]; then
-	echo "unknown argument: $1" >&2
-	echo "usage: $0" >&2
-	exit 2
-fi
+[ "$#" -eq 0 ] || refuse "unknown argument: $1"
 
 # A `go install`ed wp2hugo lands here. $HOME rather than a literal path.
 export PATH="$HOME/.local/bin:$PATH"

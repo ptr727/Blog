@@ -3,9 +3,10 @@
 Each script runs with `--help`, with `-h`, and with an unknown `--bogus-flag`. Help exits 0 and
 prints the same text for both spellings, opening on a usage line that names the script. Help after
 another argument answers the same way, rather than being refused as an extra one. The unknown
-flag exits non-zero with a refusal naming it. A script needing a positional refuses on the missing
-argument before it reaches the flag, so BEFORE_FLAG gives it one. Every other script is declared
-in NO_REQUIRED_ARGUMENT. A script declared in neither fails, so a new one is classified the moment
+flag exits non-zero with a refusal naming it, and a shell script exits 64 on it and on each
+refusal REFUSED_TOO lists. A script needing a positional refuses on the missing argument before
+it reaches the flag, so BEFORE_FLAG gives it one. Every other script is declared in
+NO_REQUIRED_ARGUMENT. A script declared in neither fails, so a new one is classified the moment
 it is tracked.
 
 No run may change anything. Stubs ahead of the real commands on PATH record any call to them. The
@@ -52,6 +53,13 @@ NO_REQUIRED_ARGUMENT = frozenset(
         "scripts/redact_media.py",
     }
 )
+
+# Refusals besides the unknown flag, each of which a shell script answers with 64.
+REFUSED_TOO = {
+    "capture/run-wp2hugo.sh": (("extra",),),
+    "checks/check-live-urls.sh": ((), ("https://example.invalid", "extra")),
+    "deploy/make-release.sh": (("", "refused", "extra"),),
+}
 
 REFUSED_AS_OPTION = re.compile(
     r"(unknown|unrecogni[sz]ed) (option|argument)[^\n]*--bogus-flag", re.IGNORECASE
@@ -117,10 +125,10 @@ class CliUsageTests(unittest.TestCase):
             PYTHONDONTWRITEBYTECODE="1",
         )
 
-    def fresh(self, path: str) -> None:
-        """Empty home and working directories of this script's own, so one failure stays its own."""
+    def fresh(self, path: str, run: str = "") -> None:
+        """Empty home and working directories of this run's own, so one failure stays its own."""
         self.record.unlink(missing_ok=True)
-        base = self.root / path.replace("/", "_")
+        base = self.root / f"{path.replace('/', '_')}{run}"
         self.home, self.cwd = base / "home", base / "cwd"
         self.home.mkdir(parents=True)
         self.cwd.mkdir()
@@ -181,9 +189,27 @@ class CliUsageTests(unittest.TestCase):
                     path, *BEFORE_FLAG.get(path, ()), "--bogus-flag"
                 )
                 self.assertNotEqual(0, refused.returncode)
+                if path.endswith(".sh"):
+                    self.assertEqual(64, refused.returncode, refused.stderr)
                 self.assertNotIn("Traceback", refused.stderr)
                 self.assertRegex(refused.stderr, REFUSED_AS_OPTION)
                 self.assert_no_effect(path, before)
+
+    def test_shell_refusals_exit_64(self) -> None:
+        self.assertEqual(
+            set(),
+            set(REFUSED_TOO) - set(entry_points()),
+            "declared, not tracked",
+        )
+        for path, refusals in REFUSED_TOO.items():
+            for index, args in enumerate(refusals):
+                with self.subTest(path=path, args=args):
+                    self.fresh(path, f".{index}")
+                    before = tree_status()
+                    refused = self.run_script(path, *args)
+                    self.assertEqual(64, refused.returncode, refused.stderr)
+                    self.assertRegex(refused.stderr, r"(?m)^usage: ")
+                    self.assert_no_effect(path, before)
 
 
 if __name__ == "__main__":
