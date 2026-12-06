@@ -7,7 +7,7 @@ runs:
   using: composite
   steps:
 
-    # The hub's validate job sets up no Python, so the gates below would otherwise run on whatever python3 the runner image ships.
+    # Nothing earlier in this job sets up Python, so the gates below would otherwise run on whatever python3 the runner image ships.
     # Each one runs through uv instead, on the line .python-version selects.
     - name: Setup uv step
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0

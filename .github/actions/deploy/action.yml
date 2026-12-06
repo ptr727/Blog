@@ -65,7 +65,7 @@ runs:
       if: inputs.mode == 'build'
       uses: ./.github/actions/install-hugo
 
-    # The release script runs its gates through uv, which the hub's deploy job does not set up.
+    # The release script runs its gates through uv, and nothing earlier in this job installs it.
     - name: Setup uv step
       if: inputs.mode == 'build'
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
