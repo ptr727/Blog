@@ -120,25 +120,25 @@ command -v uv >/dev/null || {
 
 pids=()
 n=0
-# The release and the temporary link are set only once this run creates them, so the cleanup never removes an earlier run's.
-release_dir=""
+# The staging directory and the temporary link are set only while this run holds them, so the cleanup never removes an earlier run's.
+stage_dir=""
 current_tmp=""
 # The prune directory holds only what is being removed, so the cleanup clears it whichever run left it.
 pruned=""
 
-# An unfinished release blocks a rerun under the same version, so a failed run removes it as an interrupted one does.
-# It leaves releases/ by one rename first, so a removal cut short or racing rsync's own forks leaves nothing there.
-# A release current already names is live, and stays.
+# A removal cut short, or one racing the forks rsync leaves briefly running, then leaves its leftovers in .pruned alone.
+discard() {
+	mkdir -p -- "$pruned" && mv -T -- "$1" "$pruned/${1##*/}.$$"
+}
+
+# The cleanup never touches releases/, so nothing it does can reach the release current names.
 # Each step is a condition, so a failure prints and changes neither the exit status nor the signal death.
 cleanup() {
 	if [ -n "$current_tmp" ] && ! rm -f -- "$current_tmp"; then
 		echo "make-release.sh: could not remove $current_tmp" >&2
 	fi
-	if [ -n "$release_dir" ] && [ -e "$release_dir" ] && [ "$(readlink "$ROOT/current" 2>/dev/null || :)" != "releases/$VERSION" ]; then
-		pruned="$ROOT/.pruned"
-		if ! { mkdir -p -- "$pruned" && mv -T -- "$release_dir" "$pruned/$VERSION.$$"; }; then
-			echo "make-release.sh: could not move the unfinished $release_dir out of releases/" >&2
-		fi
+	if [ -n "$stage_dir" ] && [ -e "$stage_dir" ] && ! discard "$stage_dir"; then
+		echo "make-release.sh: could not move the unfinished $stage_dir into $pruned" >&2
 	fi
 	if [ -n "$pruned" ] && ! rm -rf -- "$pruned"; then
 		echo "make-release.sh: could not remove $pruned, which the next run clears" >&2
@@ -337,13 +337,22 @@ if [ "$have_brotli" = 0 ]; then
 	echo "             REQUIRE_BROTLI=1 to make this a hard failure." >&2
 fi
 
-STAGE="$ROOT/releases/$VERSION"
-if [ -e "$STAGE" ]; then
-	echo "release $VERSION already exists at $STAGE" >&2
+RELEASE_DIR="$ROOT/releases/$VERSION"
+if [ -e "$RELEASE_DIR" ]; then
+	echo "release $VERSION already exists at $RELEASE_DIR" >&2
 	exit 1
 fi
 mkdir -p "$ROOT/releases"
-release_dir="$STAGE"
+
+# The release is assembled beside releases/ and renamed in whole, so a run killed outright leaves no partial release there.
+STAGE="$ROOT/.staging-$VERSION"
+pruned="$ROOT/.pruned"
+for leftover in "$ROOT"/.staging-*; do
+	if [ -e "$leftover" ]; then
+		discard "$leftover"
+	fi
+done
+stage_dir="$STAGE"
 
 # Hard-link unchanged files so the static tree is stored once across the retained releases.
 mkdir -p "$STAGE"
@@ -427,30 +436,31 @@ fi
 
 # Replacing an existing symlink to a directory in place is not atomic and can put the new link inside the old target.
 # A temporary link renamed over the old one is a single rename, so a request never sees a half-written current.
+mv -T "$STAGE" "$RELEASE_DIR"
+stage_dir=""
 echo "==> swapping current -> releases/$VERSION"
 current_tmp="$ROOT/.current.tmp"
 ln -sfn "releases/$VERSION" "$current_tmp"
 mv -Tf "$current_tmp" "$ROOT/current"
+current_tmp=""
 
 echo "==> pruning to the newest $KEEP_RELEASES releases"
 # The release id is a caller-supplied argument, so a short SHA sorts unrelated to age.
 mapfile -t all < <(find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -n | cut -d' ' -f2-)
 target="$(basename "$(readlink "$ROOT/current")")"
 removed=0
-# A removal cut short leaves a release missing files under a fresh mtime, which would then sort newest.
-# So each pruned release leaves releases/ by one rename first.
-pruned="${ROOT:?}/.pruned"
-run_child rm -rf -- "$pruned"
-mkdir "$pruned"
+# A removal cut short in place leaves a release missing files under a fresh mtime, which would then sort newest.
 if [ "${#all[@]}" -gt "$KEEP_RELEASES" ]; then
 	for old in "${all[@]:0:$((${#all[@]} - KEEP_RELEASES))}"; do
 		# Never prune the release current points at, whatever the sort order says.
 		[ "$old" = "$target" ] && continue
-		mv -T "$ROOT/releases/$old" "$pruned/$old"
+		discard "$ROOT/releases/$old"
 		removed=$((removed + 1))
 	done
 fi
-run_child rm -rf -- "$pruned"
+if [ -e "$pruned" ]; then
+	run_child rm -rf -- "$pruned"
+fi
 
 # A prune that silently keeps everything is a disk-full outage later.
 remaining=$(find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d | wc -l)

@@ -179,12 +179,14 @@ class MakeReleaseInterruptTests(unittest.TestCase):
             self.fail(f"{name} resolves to {found}, not to a real command")
         return found
 
-    def interrupt(self, hang_at: str, sent: signal.Signals) -> str:
-        """Run the script until the stub at hang_at blocks, send it the signal, and return its stderr."""
+    def start(
+        self, hang_at: str, version: str = "interrupted"
+    ) -> tuple[subprocess.Popen[bytes], int]:
+        """Run the script until the stub at hang_at blocks, and return the run with the stub's process ID."""
         self.env["HANG_AT"] = hang_at
         with self.log.open("wb") as stderr:
             process = subprocess.Popen(
-                ["bash", str(self.tree / "deploy/make-release.sh"), "", "interrupted"],
+                ["bash", str(self.tree / "deploy/make-release.sh"), "", version],
                 cwd=self.tree,
                 env=self.env,
                 stdout=subprocess.DEVNULL,
@@ -198,8 +200,23 @@ class MakeReleaseInterruptTests(unittest.TestCase):
             if process.poll() is not None or time.monotonic() > deadline:
                 self.fail(f"the run never reached {hang_at}: {self.log.read_text()}")
             time.sleep(0.05)
-        stub_pid = int(self.ready.read_text())
+        return process, int(self.ready.read_text())
 
+    def run_to_end(self, version: str) -> subprocess.CompletedProcess[str]:
+        self.env.update(HANG_AT="", FAIL_AT="")
+        return subprocess.run(
+            ["bash", str(self.tree / "deploy/make-release.sh"), "", version],
+            cwd=self.tree,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+
+    def interrupt(self, hang_at: str, sent: signal.Signals) -> str:
+        """Run the script until the stub at hang_at blocks, send it the signal, and return its stderr."""
+        process, stub_pid = self.start(hang_at)
         sent_at = time.monotonic()
         process.send_signal(sent)
         returncode = process.wait(timeout=30)
@@ -235,6 +252,7 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         self.assertEqual(self.releases(), sorted([*OLDER, "previous"]))
         self.assertFalse((self.root / ".current.tmp").is_symlink())
         self.assertEqual((self.root / ".pruned").exists(), leftover)
+        self.assertEqual(list(self.root.glob(".staging-*")), [])
 
     def test_sigterm_while_installing_removes_the_partial_release(self) -> None:
         self.interrupt("rsync", signal.SIGTERM)
@@ -297,6 +315,25 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         self.assertFalse((self.root / ".pruned").exists())
         releases = self.releases()
         self.assertIn("interrupted", releases)
+        self.assertLessEqual(len(releases), len(OLDER))
+        for name in releases:
+            self.assertTrue((self.root / "releases" / name / "site").is_dir(), name)
+
+    def test_sigkill_leaves_releases_whole_and_the_next_run_clears_it(self) -> None:
+        if not self.env["REAL_RSYNC"]:
+            self.skipTest("a run that completes needs rsync")
+        process, _ = self.start("rsync", "killed")
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait(timeout=30)
+        self.assertEqual(self.releases(), sorted([*OLDER, "previous"]))
+        self.assertTrue((self.root / ".staging-killed").is_dir())
+
+        result = self.run_to_end("second")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(os.readlink(self.root / "current"), "releases/second")
+        self.assertEqual(list(self.root.glob(".staging-*")), [])
+        self.assertFalse((self.root / ".pruned").exists())
+        releases = self.releases()
         self.assertLessEqual(len(releases), len(OLDER))
         for name in releases:
             self.assertTrue((self.root / "releases" / name / "site").is_dir(), name)
