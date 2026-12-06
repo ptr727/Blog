@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
+from types import FrameType
 from unittest import mock
 
 from PIL import Image
@@ -402,18 +403,15 @@ def text_chunk() -> object:
     return info
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-# Runs the real entry points with the final rename held open, so the scratch file exists while the test signals.
+# Holds the first rename, the manifest's, so the scratch file exists while the test signals.
 DRIVER = """
-import os, pathlib, sys, time
+import os, pathlib, signal, sys, time
 sys.path.insert(0, sys.argv[1])
 import redact_media as redact
 repo = pathlib.Path(sys.argv[2])
 redact.REPO = repo
 redact.MANIFEST = repo / "checks" / "media-redactions.json"
+signal.signal(signal.SIGINT, signal.default_int_handler)
 sys.argv = ["redact", "--record"]
 ready = repo / "ready"
 
@@ -428,16 +426,23 @@ redact.finish(*redact.run())
 
 class InterruptTests(unittest.TestCase):
     def test_handler_records_the_first_signal_when_interrupted_in_itself(self) -> None:
-        with mock.patch.object(redact.signal, "signal") as install:
+        with (
+            mock.patch.object(redact.signal, "signal") as install,
+            mock.patch.object(
+                redact.signal,
+                "getsignal",
+                return_value=redact.signal.default_int_handler,
+            ),
+        ):
             received, on_signal = redact.install_handlers()
         self.assertEqual(install.call_count, 2)
         nested: list[int] = []
 
-        def hook(frame: object, event: str, _arg: object) -> None:
-            if event == "call" and getattr(frame, "f_code", None) is on_signal.__code__:
+        def hook(frame: FrameType, event: str, _arg: object) -> None:
+            if event == "call" and frame.f_code is on_signal.__code__:
                 sys.setprofile(None)
                 nested.append(1)
-                on_signal(redact.signal.SIGTERM, frame)  # type: ignore[arg-type]
+                on_signal(redact.signal.SIGTERM, frame)
 
         sys.setprofile(hook)
         try:
@@ -460,9 +465,9 @@ class InterruptTests(unittest.TestCase):
                 data = jpeg()
                 (repo / "static" / "a.jpg").write_bytes(data)
                 manifest = {"files": {"static/a.jpg": {"fill": [[8, 8, 24, 24]]}}}
-                (repo / "checks" / "media-redactions.json").write_text(
-                    json.dumps(manifest)
-                )
+                manifest_path = repo / "checks" / "media-redactions.json"
+                manifest_path.write_text(json.dumps(manifest))
+                manifest_bytes = manifest_path.read_bytes()
                 for argv in (
                     ["init", "-q"],
                     ["add", "checks", "static"],
@@ -518,3 +523,8 @@ class InterruptTests(unittest.TestCase):
                 self.assertNotIn(b"Traceback", err)
                 self.assertEqual(list(repo.rglob(".redact-*")), [])
                 self.assertEqual((repo / "static" / "a.jpg").read_bytes(), data)
+                self.assertEqual(manifest_path.read_bytes(), manifest_bytes)
+
+
+if __name__ == "__main__":
+    unittest.main()

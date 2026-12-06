@@ -389,8 +389,9 @@ def install_handlers() -> tuple[list[int], Callable[[int, FrameType | None], Non
 
 def run() -> tuple[int, int]:
     """Return the exit status and the signal that interrupted the run, or zero."""
-    received, _ = install_handlers()
+    received: list[int] = []
     try:
+        received, _ = install_handlers()
         return main(), 0
     except KeyboardInterrupt:
         signum = received[0] if received else signal.SIGINT
@@ -404,6 +405,7 @@ def finish(status: int, signum: int) -> None:
         sys.exit(status)
     with contextlib.suppress(OSError):
         sys.stdout.flush()
+    with contextlib.suppress(OSError):
         sys.stderr.flush()
     if sys.platform == "win32":
         sys.exit(130)
