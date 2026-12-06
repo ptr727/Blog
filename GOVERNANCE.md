@@ -342,4 +342,4 @@ Every repo's GitHub repository details (the About panel) follow a fixed conventi
 - [`codecov.yml`](./codecov.yml): keeps Codecov's coverage statuses informational, so a coverage delta never blocks a pull request.
 - [`.github/workflows/`](./.github/workflows/): this repo's CI.
 
-After editing a doc, run the linters before commit, per the hub-only "Running the Linters Locally (Known-Working Invocations)" section read in a hub checkout. The Comments, Character Set, and Line Endings rules above are the frequent regressions, so hold them exactly.
+After editing a doc, run the linters before commit. See "Running the Linters Locally (Known-Working Invocations)", a hub-only section read in a hub checkout rather than carried into every fleet repo. The Comments, Character Set, and Line Endings rules above are the frequent regressions, so hold them exactly.
