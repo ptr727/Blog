@@ -339,7 +339,7 @@ Every repo's GitHub repository details (the About panel) follow a fixed conventi
 - [`scripts/`](./scripts/): tooling run by hand rather than by CI, where a gate reports a problem and a script here resolves it. Its `requirements.txt` holds the exact Pillow pin and the test tools, and its `pyproject.toml` the ruff, mypy, and pytest coverage config.
 - Branch rulesets and repository settings are hub-hosted rather than carried, so this repo checks and applies them from a hub checkout, per [Hub-Hosted Tooling](#hub-hosted-tooling).
 - [`host-tools.json`](./host-tools.json): the tools a host needs to work on this repo beyond the fleet's own declaration, layered over it tighten-only by the hub's host gate. It declares Hugo, since the URL contract is proven by building the site locally.
-- [`codecov.yml`](./codecov.yml): keeps Codecov's coverage statuses informational, so a coverage delta never blocks a pull request.
+- [`.codecov.yml`](./.codecov.yml): keeps Codecov's coverage statuses informational, so a coverage delta never blocks a pull request.
 - [`.github/workflows/`](./.github/workflows/): this repo's CI.
 
 After editing a doc, run the linters before commit. See "Running the Linters Locally (Known-Working Invocations)", a hub-only section read in a hub checkout rather than carried into every fleet repo. The Comments, Character Set, and Line Endings rules above are the frequent regressions, so hold them exactly.
