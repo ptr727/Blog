@@ -94,7 +94,7 @@ checks/csp_browser_gate.py "$SITE_BASE_URL"
 
 ```sh
 set -e
-export UV_PYTHON=3.12
+export UV_PYTHON=3.14
 cd checks
 uvx ruff@latest check .
 uvx ruff@latest format --check .
