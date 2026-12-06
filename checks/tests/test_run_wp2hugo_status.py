@@ -1,9 +1,9 @@
 """Run run-wp2hugo.sh against stubs and assert that only a refused argument leaves with 64.
 
-The script runs from a scratch copy beside a stub build_redirects.py, so the export it names is a
-constructed path and nothing reads a real capture. A stub wp2hugo ahead of the real one on PATH
-exits with the status WP2HUGO_STATUS names, so a converter failing with 64 is seen as the script
-reports it.
+The script runs from a scratch copy beside a stub build_redirects.py. So the export it names is a
+constructed path, and nothing reads a real capture. A stub wp2hugo comes ahead of the real one on
+PATH. It exits with the status WP2HUGO_STATUS names, so the test sees how the script reports a
+converter failing with 64.
 """
 
 import os

@@ -17,7 +17,7 @@ usage() {
 # 64 is EX_USAGE from sysexits.h, reserved for a refused argument.
 refusing=0
 refuse() {
-	echo "$1" >&2
+	[ "$#" -eq 0 ] || printf '%s\n' "$@" >&2
 	usage >&2
 	refusing=1
 	exit 64
