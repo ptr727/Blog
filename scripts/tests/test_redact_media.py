@@ -12,7 +12,9 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from types import FrameType
 from unittest import mock
 
 from PIL import Image
@@ -399,6 +401,131 @@ def text_chunk() -> object:
     info = PngImagePlugin.PngInfo()
     info.add_text("Comment", "constructed")
     return info
+
+
+# Holds the first rename, the manifest's, so the scratch file exists while the test signals.
+DRIVER = """
+import os, pathlib, signal, sys, time
+sys.path.insert(0, sys.argv[1])
+import redact_media as redact
+repo = pathlib.Path(sys.argv[2])
+redact.REPO = repo
+redact.MANIFEST = repo / "checks" / "media-redactions.json"
+signal.signal(signal.SIGINT, signal.default_int_handler)
+sys.argv = ["redact", "--record"]
+ready = repo / "ready"
+
+def hold(source, target):
+    ready.write_text("ready")
+    time.sleep(60)
+
+os.replace = hold
+redact.finish(*redact.run())
+"""
+
+
+class InterruptTests(unittest.TestCase):
+    def test_handler_records_the_first_signal_when_interrupted_in_itself(self) -> None:
+        with (
+            mock.patch.object(redact.signal, "signal") as install,
+            mock.patch.object(
+                redact.signal,
+                "getsignal",
+                return_value=redact.signal.default_int_handler,
+            ),
+        ):
+            received: list[int] = []
+            on_signal = redact.install_handlers(received)
+        self.assertEqual(install.call_count, 2)
+        nested: list[int] = []
+
+        def hook(frame: FrameType, event: str, _arg: object) -> None:
+            if event == "call" and frame.f_code is on_signal.__code__:
+                sys.setprofile(None)
+                nested.append(1)
+                on_signal(redact.signal.SIGTERM, frame)
+
+        previous = sys.getprofile()
+        sys.setprofile(hook)
+        try:
+            with self.assertRaises(KeyboardInterrupt):
+                on_signal(redact.signal.SIGINT, None)
+        finally:
+            sys.setprofile(previous)
+        self.assertEqual(nested, [1])
+        self.assertEqual(received, [redact.signal.SIGINT])
+        on_signal(redact.signal.SIGTERM, None)
+        self.assertEqual(received, [redact.signal.SIGINT])
+
+    @unittest.skipIf(sys.platform == "win32", "no way to send SIGINT or SIGTERM")
+    def test_signal_mid_write_dies_by_it_and_leaves_no_scratch(self) -> None:
+        for signum in (redact.signal.SIGINT, redact.signal.SIGTERM):
+            with self.subTest(signal=signum.name), tempfile.TemporaryDirectory() as tmp:
+                repo = pathlib.Path(tmp)
+                (repo / "checks").mkdir()
+                (repo / "static").mkdir()
+                data = jpeg()
+                (repo / "static" / "a.jpg").write_bytes(data)
+                manifest = {"files": {"static/a.jpg": {"fill": [[8, 8, 24, 24]]}}}
+                manifest_path = repo / "checks" / "media-redactions.json"
+                manifest_path.write_text(json.dumps(manifest))
+                manifest_bytes = manifest_path.read_bytes()
+                for argv in (
+                    ["init", "-q"],
+                    ["add", "checks", "static"],
+                    ["commit", "-q", "-m", "round"],
+                ):
+                    subprocess.run(
+                        [
+                            "git",
+                            "-C",
+                            tmp,
+                            "-c",
+                            "user.name=Test",
+                            "-c",
+                            "user.email=test@example.com",
+                            "-c",
+                            "commit.gpgsign=false",
+                            "-c",
+                            f"core.hooksPath={os.devnull}",
+                            *argv,
+                        ],
+                        check=True,
+                        capture_output=True,
+                        env={
+                            k: v
+                            for k, v in os.environ.items()
+                            if not k.startswith("GIT_")
+                        },
+                    )
+                proc = subprocess.Popen(
+                    [sys.executable, "-c", DRIVER, str(SCRIPTS), str(repo)],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                try:
+                    ready = repo / "ready"
+                    deadline = time.monotonic() + 30
+                    while not ready.exists():
+                        if proc.poll() is not None:
+                            self.fail(f"exited early: {proc.communicate()}")
+                        self.assertLess(
+                            time.monotonic(), deadline, "never reached the write"
+                        )
+                        time.sleep(0.05)
+                    self.assertEqual(len(list(repo.rglob(".redact-*"))), 1)
+                    proc.send_signal(signum)
+                    out, err = proc.communicate(timeout=30)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+                self.assertEqual(proc.returncode, -signum, (out, err))
+                self.assertIn(f"Interrupted by {signum.name}.", out.decode())
+                self.assertNotIn(b"Traceback", err)
+                self.assertEqual(list(repo.rglob(".redact-*")), [])
+                self.assertEqual((repo / "static" / "a.jpg").read_bytes(), data)
+                self.assertEqual(manifest_path.read_bytes(), manifest_bytes)
 
 
 if __name__ == "__main__":
