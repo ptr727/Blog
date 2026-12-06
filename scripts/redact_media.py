@@ -368,39 +368,41 @@ def main() -> int:
     return 1 if errors else 0
 
 
-def install_handlers() -> tuple[list[int], Callable[[int, FrameType | None], None]]:
-    received: list[int] = []
-
+def install_handlers(
+    received: list[int],
+) -> Callable[[int, FrameType | None], None]:
     def on_signal(signum: int, frame: FrameType | None) -> None:
         if received or (frame is not None and frame.f_code is on_signal.__code__):
             return
         received.append(signum)
         raise KeyboardInterrupt
 
-    for signum in (signal.SIGINT, signal.SIGTERM):
-        # A SIGINT inherited as ignored stays ignored.
-        if (
-            signum == signal.SIGTERM
-            or signal.getsignal(signal.SIGINT) is signal.default_int_handler
-        ):
-            signal.signal(signum, on_signal)
-    return received, on_signal
+    signal.signal(signal.SIGTERM, on_signal)
+    # A SIGINT inherited as ignored stays ignored.
+    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+        signal.signal(signal.SIGINT, on_signal)
+    return on_signal
 
 
 def run() -> tuple[int, int]:
     """Return the exit status and the signal that interrupted the run, or zero."""
     received: list[int] = []
     try:
-        received, _ = install_handlers()
+        install_handlers(received)
         return main(), 0
     except KeyboardInterrupt:
         signum = received[0] if received else signal.SIGINT
-        print(f"Interrupted by {signal.Signals(signum).name}.")
+        with contextlib.suppress(OSError):
+            print(f"Interrupted by {signal.Signals(signum).name}.")
         return 128 + signum, signum
 
 
 def finish(status: int, signum: int) -> None:
     """End the process, by the interrupting signal where there was one."""
+    # A late signal then ends the process by itself, with no traceback.
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    if signal.getsignal(signal.SIGINT) is not signal.SIG_IGN:
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
     if not signum:
         sys.exit(status)
     with contextlib.suppress(OSError):

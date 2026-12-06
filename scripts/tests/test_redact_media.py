@@ -434,7 +434,8 @@ class InterruptTests(unittest.TestCase):
                 return_value=redact.signal.default_int_handler,
             ),
         ):
-            received, on_signal = redact.install_handlers()
+            received: list[int] = []
+            on_signal = redact.install_handlers(received)
         self.assertEqual(install.call_count, 2)
         nested: list[int] = []
 
@@ -444,12 +445,13 @@ class InterruptTests(unittest.TestCase):
                 nested.append(1)
                 on_signal(redact.signal.SIGTERM, frame)
 
+        previous = sys.getprofile()
         sys.setprofile(hook)
         try:
             with self.assertRaises(KeyboardInterrupt):
                 on_signal(redact.signal.SIGINT, None)
         finally:
-            sys.setprofile(None)
+            sys.setprofile(previous)
         self.assertEqual(nested, [1])
         self.assertEqual(received, [redact.signal.SIGINT])
         on_signal(redact.signal.SIGTERM, None)
