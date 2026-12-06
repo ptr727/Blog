@@ -196,8 +196,8 @@ Build the site and verify it against the URL contract and both sites' Content-Se
 
 ```sh
 hugo --gc --minify --panicOnWarning
-checks/url_parity_gate.py public
-checks/csp_gate.py public
+uv run --no-project checks/url_parity_gate.py public
+uv run --no-project checks/csp_gate.py public
 ```
 
 Build a release and verify it against a running server:

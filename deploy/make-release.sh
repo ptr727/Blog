@@ -113,6 +113,10 @@ command -v hugo >/dev/null || {
 	echo "hugo not found on PATH" >&2
 	exit 1
 }
+command -v uv >/dev/null || {
+	echo "uv not found on PATH" >&2
+	exit 1
+}
 
 cd "$REPO"
 
@@ -223,10 +227,11 @@ rm -rf public
 hugo --gc --minify --panicOnWarning
 
 echo "==> verifying the URL contract"
-checks/url_parity_gate.py public
+# uv runs each gate on the line .python-version selects, never on whatever python3 this host ships.
+uv run --no-project checks/url_parity_gate.py public
 
 echo "==> verifying the Content-Security-Policy"
-checks/csp_gate.py public
+uv run --no-project checks/csp_gate.py public
 
 echo "==> precompressing"
 # Text only, because JPEG, PNG, and MP4 are already compressed.

@@ -7,7 +7,8 @@ How the site is built, released, and served. The release is a **self-contained b
 | Tool | Used by | Needed for | Install |
 | --- | --- | --- | --- |
 | `hugo` (extended) | `make-release.sh` | building the site | see below |
-| `python3` (3.10+) | `url_parity_gate.py`, `csp_gate.py`, `csp_browser_gate.py`, `capture/build_redirects.py` | the build-time gates, the browser trial, regenerating maps | `apt install python3` |
+| `uv` | `url_parity_gate.py`, `csp_gate.py`, `csp_browser_gate.py` | the build-time gates and the browser trial, each run on the Python line `.python-version` selects | the hub's `docs/host-setup.md` |
+| `python3` (3.10+) | `capture/build_redirects.py` | regenerating maps | `apt install python3` |
 | PyYAML | `capture/clean_content.py` | reading front matter during a conversion | `apt install python3-yaml` |
 | `rsync` | `make-release.sh` | installing a release, hard-linking unchanged files | `apt install rsync` |
 | `gzip` | `make-release.sh` | precompression | coreutils, already present |
