@@ -1,10 +1,10 @@
 """Signal make-release.sh mid-run and assert it leaves the deploy root as it found it.
 
 The script runs from a scratch copy of the files it sources, with its own git history, so the build
-writes nothing into this checkout. The deploy root, the environment file, and the home directory
-are scratch too, so no real deploy root and no file under the real home is ever read. Stubs stand
-in for hugo, uv, and rsync. The stub named by HANG_AT records its process ID and then blocks, so
-the signal lands at a known step rather than at whatever the timing gives.
+writes nothing into this checkout. Its deploy root, environment file, and home directory are
+scratch too, so the run never reads a real deploy root or home. Stubs stand in for hugo, uv, and
+rsync. The stub named by HANG_AT records its process ID and then blocks. So the
+signal lands at a known step rather than wherever the timing puts it.
 """
 
 import os
