@@ -227,7 +227,7 @@ rm -rf public
 hugo --gc --minify --panicOnWarning
 
 echo "==> verifying the URL contract"
-# uv runs each gate on the line .python-version selects, never on whatever python3 this host ships.
+# Each gate runs through uv on the line .python-version selects, never on whatever python3 this host ships.
 uv run --no-project checks/url_parity_gate.py public
 
 echo "==> verifying the Content-Security-Policy"

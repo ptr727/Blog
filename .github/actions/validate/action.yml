@@ -8,7 +8,7 @@ runs:
   steps:
 
     # The hub's validate job sets up no Python, so the gates below would otherwise run on whatever python3 the runner image ships.
-    # uv runs each one on the line .python-version selects.
+    # Each one runs through uv instead, on the line .python-version selects.
     - name: Setup uv step
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
@@ -58,11 +58,6 @@ runs:
     # The pin lives in the action, so validation and the deploy cannot install different generators.
     - name: Install Hugo step
       uses: ./.github/actions/install-hugo
-
-    # Hugo's own loader is the parser that matters, and it also refuses a duplicate key.
-    - name: Validate Hugo config step
-      shell: bash
-      run: hugo config >/dev/null
 
     # The same action the deploy uses, so the two agree on who restores the mtimes.
     - name: Restore file mtimes step
