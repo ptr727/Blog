@@ -14,7 +14,57 @@ usage() {
 	echo "       deploy-root defaults to DEPLOY_ROOT, from the environment or \$ENV_FILE"
 	echo "       ENV_FILE defaults to ~/.secrets/blog_local_production.env, and a relative path resolves against ~/.secrets"
 	echo "       deploy-root is required when the environment file sets DEPLOY_SSH_HOST, since that root is on another host"
+	echo "       exits 64 only on a refused argument, which changes nothing"
 }
+
+pids=()
+n=0
+# The staging directory and the temporary link are set only while this run holds them, so the cleanup never removes an earlier run's.
+stage_dir=""
+current_tmp=""
+# The prune directory holds only what is being removed, so the cleanup clears it whichever run left it.
+pruned=""
+discarded=0
+
+# A removal cut short, or one racing the forks rsync leaves briefly running, then leaves its leftovers in .pruned alone.
+discard() {
+	discarded=$((discarded + 1))
+	mkdir -p -- "$pruned" && mv -T -- "$1" "$pruned/${1##*/}.$$.$discarded"
+}
+
+# The cleanup never touches releases/, so nothing it does can reach the release current names.
+# Each step is a condition, so a failure prints and changes neither the exit status nor the signal death.
+cleanup() {
+	if [ -n "$current_tmp" ] && ! rm -f -- "$current_tmp"; then
+		echo "make-release.sh: could not remove $current_tmp" >&2
+	fi
+	if [ -n "$stage_dir" ] && [ -e "$stage_dir" ] && ! discard "$stage_dir"; then
+		echo "make-release.sh: could not move the unfinished $stage_dir into $pruned" >&2
+	fi
+	if [ -n "$pruned" ] && ! rm -rf -- "$pruned"; then
+		echo "make-release.sh: could not remove $pruned, which the next run clears" >&2
+	fi
+}
+
+# 64 is EX_USAGE from sysexits.h, reserved for a refused argument, which changes nothing.
+refusing=0
+refuse() {
+	printf '%s\n' "$@" >&2
+	usage >&2
+	refusing=1
+	exit 64
+}
+
+# Under set -e a failed command's status becomes the script's, so a 64 not from refuse leaves as 1.
+on_exit() {
+	local status=$?
+	cleanup
+	if [ "$status" -eq 64 ] && [ "$refusing" -eq 0 ]; then
+		exit 1
+	fi
+}
+
+trap on_exit EXIT
 
 # Arguments are checked before the environment file is read, since a flag taken as the deploy root starts a release.
 for arg in "$@"; do
@@ -23,18 +73,10 @@ for arg in "$@"; do
 		usage
 		exit 0
 		;;
-	-*)
-		echo "unknown option: $arg" >&2
-		usage >&2
-		exit 2
-		;;
+	-*) refuse "unknown option: $arg" ;;
 	esac
 done
-if [ "$#" -gt 2 ]; then
-	echo "unexpected argument: $3" >&2
-	usage >&2
-	exit 2
-fi
+[ "$#" -le 2 ] || refuse "unexpected argument: $3"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/fleet/sh/secrets.sh
@@ -85,17 +127,13 @@ fi
 # An explicit first argument names a local path and is always honored, which is what CI passes.
 ROOT_ARG="${1:-}"
 if [ -z "$ROOT_ARG" ] && [ -n "${DEPLOY_SSH_HOST:-}" ]; then
-	echo "$ENV_FILE names DEPLOY_SSH_HOST=$DEPLOY_SSH_HOST, so its DEPLOY_ROOT is a path on that" >&2
-	echo "host and this script would create it here instead. Pass a local path as the first" >&2
-	echo "argument to assemble a bundle for shipping, or use a local environment file." >&2
-	exit 1
+	refuse "$ENV_FILE names DEPLOY_SSH_HOST=$DEPLOY_SSH_HOST, so its DEPLOY_ROOT is a path on that" \
+		"host and this script would create it here instead. Pass a local path as the first" \
+		"argument to assemble a bundle for shipping, or use a local environment file."
 fi
 
 ROOT="${ROOT_ARG:-${DEPLOY_ROOT:-}}"
-[ -n "$ROOT" ] || {
-	usage >&2
-	exit 2
-}
+[ -n "$ROOT" ] || refuse "no deploy root: pass one, or set DEPLOY_ROOT"
 
 # CI passes the version so a release directory traces back to the deploy run that built it.
 VERSION="${2:-$(date -u +%Y%m%d-%H%M%S)}"
@@ -104,8 +142,7 @@ VERSION="${2:-$(date -u +%Y%m%d-%H%M%S)}"
 # A separator or a traversal would place the release outside releases/ or corrupt the stamp.
 case "$VERSION" in
 "" | *[!A-Za-z0-9._-]* | *..* | -*)
-	echo "version must be one or more of A-Z a-z 0-9 . _ -, without '..' or a leading '-'" >&2
-	exit 1
+	refuse "version must be one or more of A-Z a-z 0-9 . _ -, without '..' or a leading '-'"
 	;;
 esac
 
@@ -116,35 +153,6 @@ command -v hugo >/dev/null || {
 command -v uv >/dev/null || {
 	echo "uv not found on PATH" >&2
 	exit 1
-}
-
-pids=()
-n=0
-# The staging directory and the temporary link are set only while this run holds them, so the cleanup never removes an earlier run's.
-stage_dir=""
-current_tmp=""
-# The prune directory holds only what is being removed, so the cleanup clears it whichever run left it.
-pruned=""
-discarded=0
-
-# A removal cut short, or one racing the forks rsync leaves briefly running, then leaves its leftovers in .pruned alone.
-discard() {
-	discarded=$((discarded + 1))
-	mkdir -p -- "$pruned" && mv -T -- "$1" "$pruned/${1##*/}.$$.$discarded"
-}
-
-# The cleanup never touches releases/, so nothing it does can reach the release current names.
-# Each step is a condition, so a failure prints and changes neither the exit status nor the signal death.
-cleanup() {
-	if [ -n "$current_tmp" ] && ! rm -f -- "$current_tmp"; then
-		echo "make-release.sh: could not remove $current_tmp" >&2
-	fi
-	if [ -n "$stage_dir" ] && [ -e "$stage_dir" ] && ! discard "$stage_dir"; then
-		echo "make-release.sh: could not move the unfinished $stage_dir into $pruned" >&2
-	fi
-	if [ -n "$pruned" ] && ! rm -rf -- "$pruned"; then
-		echo "make-release.sh: could not remove $pruned, which the next run clears" >&2
-	fi
 }
 
 # A background child starts with SIGINT ignored, so the children get SIGTERM whichever signal arrived.
@@ -167,7 +175,6 @@ on_signal() {
 	exit "$status"
 }
 
-trap cleanup EXIT
 trap 'on_signal INT 130' INT
 trap 'on_signal TERM 143' TERM
 

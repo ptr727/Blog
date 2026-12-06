@@ -5,7 +5,8 @@ writes nothing into this checkout. Its deploy root, environment file, and home d
 scratch too, so the run never reads a real deploy root or home. Stubs stand in for hugo, uv,
 rsync, and rm, and the last two pass through to the real command outside the step under test.
 HANG_AT names that step, where a stub records its process ID once and then blocks. So the signal
-lands at a known step rather than wherever the timing puts it.
+lands at a known step rather than wherever the timing puts it. A refused argument runs to its
+exit against the same fixtures, so the test sees both its status and that it changed nothing.
 """
 
 import contextlib
@@ -54,7 +55,7 @@ if [ "$HANG_AT" = rsync ] || [ "$FAIL_AT" = rsync ]; then
     for dest; do :; done
     mkdir -p "$dest"
     echo '<html></html>' >"$dest/partial.html"
-    [ "$FAIL_AT" != rsync ] || exit 23
+    [ "$FAIL_AT" != rsync ] || exit "${FAIL_STATUS:-23}"
     echo $$ >"$READY"
     exec sleep 60
 fi
@@ -205,9 +206,12 @@ class MakeReleaseInterruptTests(unittest.TestCase):
     def run_to_end(
         self, version: str, fail_at: str = ""
     ) -> subprocess.CompletedProcess[str]:
+        return self.run_with(fail_at, "", version)
+
+    def run_with(self, fail_at: str, *args: str) -> subprocess.CompletedProcess[str]:
         self.env.update(HANG_AT="", FAIL_AT=fail_at)
         return subprocess.run(
-            ["bash", str(self.tree / "deploy/make-release.sh"), "", version],
+            ["bash", str(self.tree / "deploy/make-release.sh"), *args],
             cwd=self.tree,
             env=self.env,
             capture_output=True,
@@ -255,6 +259,44 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         self.assertFalse((self.root / ".current.tmp").is_symlink())
         self.assertEqual((self.root / ".pruned").exists(), leftover)
         self.assertEqual(list(self.root.glob(".staging-*")), [])
+
+    def write_env_file(self, body: str) -> None:
+        env_file = pathlib.Path(self.env["ENV_FILE"])
+        env_file.write_text(body)
+
+    def assert_refused(self, *args: str) -> None:
+        result = self.run_with("", *args)
+        self.assertEqual(result.returncode, 64, result.stderr)
+        self.assertRegex(result.stderr, r"(?m)^usage: ")
+        self.assert_root_unchanged()
+        self.assertFalse((self.tree / "public").exists(), "the build ran")
+
+    def test_refused_argument_exits_64_and_changes_nothing(self) -> None:
+        for args in (
+            ("--bogus-flag",),
+            ("", "refused", "extra"),
+            ("", "bad/version"),
+            ("", "a..b"),
+        ):
+            with self.subTest(args=args):
+                self.assert_refused(*args)
+
+    def test_missing_deploy_root_exits_64_and_changes_nothing(self) -> None:
+        self.write_env_file("SITE_BASE_URL=https://example.invalid/\n")
+        self.assert_refused()
+
+    def test_remote_environment_without_a_root_exits_64(self) -> None:
+        self.write_env_file(
+            f"DEPLOY_ROOT={self.root}\nDEPLOY_SSH_HOST=remote.invalid\n"
+            "SITE_BASE_URL=https://example.invalid/\n"
+        )
+        self.assert_refused()
+
+    def test_failed_command_exiting_64_exits_1(self) -> None:
+        self.env["FAIL_STATUS"] = "64"
+        result = self.run_to_end("failed", fail_at="rsync")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assert_root_unchanged()
 
     def test_sigterm_while_installing_removes_the_partial_release(self) -> None:
         self.interrupt("rsync", signal.SIGTERM)
