@@ -202,8 +202,10 @@ class MakeReleaseInterruptTests(unittest.TestCase):
             time.sleep(0.05)
         return process, int(self.ready.read_text())
 
-    def run_to_end(self, version: str) -> subprocess.CompletedProcess[str]:
-        self.env.update(HANG_AT="", FAIL_AT="")
+    def run_to_end(
+        self, version: str, fail_at: str = ""
+    ) -> subprocess.CompletedProcess[str]:
+        self.env.update(HANG_AT="", FAIL_AT=fail_at)
         return subprocess.run(
             ["bash", str(self.tree / "deploy/make-release.sh"), "", version],
             cwd=self.tree,
@@ -267,30 +269,15 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         self.assert_root_unchanged()
 
     def test_failed_install_removes_the_partial_release(self) -> None:
-        self.env.update(HANG_AT="", FAIL_AT="rsync")
-        result = subprocess.run(
-            ["bash", str(self.tree / "deploy/make-release.sh"), "", "failed"],
-            cwd=self.tree,
-            env=self.env,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,
-        )
+        # A killed run under the same version leaves this, so the retry discards two directories of one name.
+        (self.root / ".staging-failed" / "site").mkdir(parents=True)
+        result = self.run_to_end("failed", fail_at="rsync")
         self.assertEqual(result.returncode, 23, result.stderr)
         self.assert_root_unchanged()
 
     def test_failed_removal_keeps_the_status_and_releases_unchanged(self) -> None:
-        self.env.update(HANG_AT="", FAIL_AT="rsync", RM_REFUSES="pruned")
-        result = subprocess.run(
-            ["bash", str(self.tree / "deploy/make-release.sh"), "", "failed"],
-            cwd=self.tree,
-            env=self.env,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,
-        )
+        self.env["RM_REFUSES"] = "pruned"
+        result = self.run_to_end("failed", fail_at="rsync")
         self.assertEqual(result.returncode, 23, result.stderr)
         self.assertIn("could not remove", result.stderr)
         self.assert_root_unchanged(leftover=True)

@@ -125,10 +125,12 @@ stage_dir=""
 current_tmp=""
 # The prune directory holds only what is being removed, so the cleanup clears it whichever run left it.
 pruned=""
+discarded=0
 
 # A removal cut short, or one racing the forks rsync leaves briefly running, then leaves its leftovers in .pruned alone.
 discard() {
-	mkdir -p -- "$pruned" && mv -T -- "$1" "$pruned/${1##*/}.$$"
+	discarded=$((discarded + 1))
+	mkdir -p -- "$pruned" && mv -T -- "$1" "$pruned/${1##*/}.$$.$discarded"
 }
 
 # The cleanup never touches releases/, so nothing it does can reach the release current names.
@@ -434,10 +436,11 @@ if [ -n "$PREV" ] && [ -d "$ROOT/$PREV/site" ]; then
 	fi
 fi
 
-# Replacing an existing symlink to a directory in place is not atomic and can put the new link inside the old target.
-# A temporary link renamed over the old one is a single rename, so a request never sees a half-written current.
 mv -T "$STAGE" "$RELEASE_DIR"
 stage_dir=""
+
+# Replacing an existing symlink to a directory in place is not atomic and can put the new link inside the old target.
+# A temporary link renamed over the old one is a single rename, so a request never sees a half-written current.
 echo "==> swapping current -> releases/$VERSION"
 current_tmp="$ROOT/.current.tmp"
 ln -sfn "releases/$VERSION" "$current_tmp"
