@@ -2,9 +2,10 @@
 
 The script runs from a scratch copy of the files it sources, with its own git history, so the build
 writes nothing into this checkout. Its deploy root, environment file, and home directory are
-scratch too, so the run never reads a real deploy root or home. Stubs stand in for hugo, uv, and
-rsync. The stub named by HANG_AT records its process ID and then blocks. So the
-signal lands at a known step rather than wherever the timing puts it.
+scratch too, so the run never reads a real deploy root or home. Stubs stand in for hugo, uv,
+rsync, and rm, and the last two pass through to the real command outside the step under test.
+HANG_AT names that step, where a stub records its process ID once and then blocks. So the signal
+lands at a known step rather than wherever the timing puts it.
 """
 
 import contextlib
@@ -64,7 +65,7 @@ if [ "$HANG_AT" = prune ]; then
     for last; do :; done
     case "$last" in
     */.pruned)
-        if [ -d "$last" ]; then
+        if [ -d "$last" ] && [ ! -s "$READY" ]; then
             echo $$ >"$READY"
             exec sleep 60
         fi
@@ -267,6 +268,7 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         self.assertEqual(os.readlink(self.root / "current"), "releases/interrupted")
         self.assertTrue((self.root / "current" / "site" / "index.html").is_file())
         self.assertFalse((self.root / ".current.tmp").is_symlink())
+        self.assertFalse((self.root / ".pruned").exists())
         releases = self.releases()
         self.assertIn("interrupted", releases)
         self.assertLessEqual(len(releases), len(OLDER))

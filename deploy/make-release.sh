@@ -123,6 +123,7 @@ n=0
 # Each is set only once this run creates the path, so the cleanup never removes what an earlier run made.
 release_dir=""
 current_tmp=""
+pruned=""
 
 # An unfinished release blocks a rerun under the same version, so a failed run removes it as an interrupted one does.
 # A release current already names is live, and stays.
@@ -132,6 +133,9 @@ cleanup() {
 	fi
 	if [ -n "$release_dir" ] && [ "$(readlink "$ROOT/current" 2>/dev/null || :)" != "releases/$VERSION" ]; then
 		rm -rf -- "$release_dir"
+	fi
+	if [ -n "$pruned" ]; then
+		rm -rf -- "$pruned"
 	fi
 }
 
@@ -427,7 +431,7 @@ mapfile -t all < <(find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf
 target="$(basename "$(readlink "$ROOT/current")")"
 removed=0
 # A removal cut short leaves a release missing files under a fresh mtime, which would then sort newest.
-# So each pruned release leaves releases/ by one rename, and the next run clears what an interrupt left here.
+# So each pruned release leaves releases/ by one rename first.
 pruned="${ROOT:?}/.pruned"
 run_child rm -rf -- "$pruned"
 mkdir "$pruned"
