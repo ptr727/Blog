@@ -16,6 +16,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ inputs.environment }}
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
 
   # Staging deploys from any ref, since proving a branch before it merges is what staging is for.
