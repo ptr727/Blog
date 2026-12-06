@@ -1,4 +1,4 @@
-# Blog
+# Blog <!-- omit from toc -->
 
 Pieter Viljoen's blog, and the tooling that builds, verifies, and deploys it.
 
@@ -12,7 +12,8 @@ The blog's public address is [blog.insanegenius.com][blog-link].
 ### Build Status <!-- omit from toc -->
 
 [![Release Status][release-status-shield]][actions-link]\
-[![Last Commit][last-commit-shield]][commits-link]
+[![Last Commit][last-commit-shield]][commits-link]\
+[![Coverage][coverage-shield]][coverage-link]
 
 ### Releases <!-- omit from toc -->
 
@@ -42,6 +43,8 @@ See [Release History][history] for complete release notes and older versions.
 - [Configuration](#configuration)
 - [Questions or Issues](#questions-or-issues)
 - [Development Environment Setup](#development-environment-setup)
+- [3rd Party Tools](#3rd-party-tools)
+- [License](#license)
 
 ## Overview
 
@@ -193,8 +196,8 @@ Build the site and verify it against the URL contract and both sites' Content-Se
 
 ```sh
 hugo --gc --minify --panicOnWarning
-checks/url_parity_gate.py public
-checks/csp_gate.py public
+uv run --no-project checks/url_parity_gate.py public
+uv run --no-project checks/csp_gate.py public
 ```
 
 Build a release and verify it against a running server:
@@ -209,21 +212,50 @@ EXPECT_RELEASE="$RELEASE" checks/check-live-urls.sh "$SITE_BASE_URL"
 
 The deploy root and the base URL come from a file per environment in `~/.secrets/`, named `blog_<server>_<environment>.env`, copied from [example.env][env-example] and selected with `ENV_FILE`. Make each one mode 600, since `make-release.sh` refuses a file that group or other can read. `~/.secrets/blog_local_production.env` is the one read when `ENV_FILE` is unset. The real files live on the host, never in this checkout.
 
-## 3rd Party Tools <!-- omit from toc -->
+## 3rd Party Tools
 
-| Tool | Role |
-| --- | --- |
-| [Caddy][caddy-link] | Web server. |
-| [Hugo][hugo-link] | Static site generator. |
-| [PaperMod][papermod-link] | Hugo theme. |
+The third-party tools, libraries, and actions this project depends on.
 
-## License <!-- omit from toc -->
+- [brotli][brotli-link]: Compression algorithm and command-line tool.
+- [Caddy][caddy-link]: Web server.
+- [chetan/git-restore-mtime-action][chetan-git-restore-mtime-action-link]: GitHub action that restores file modification times from git history.
+- [Codecov][codecov-link]: Coverage reporting service.
+- [CodeRabbit][coderabbit-link]: AI code review service.
+- [cspell][cspell-link]: Spell checker.
+- [Docker][docker-link]: Container build and runtime platform.
+- [editorconfig-checker][editorconfig-checker-link]: Line-ending and whitespace linter.
+- [FFmpeg][ffmpeg-link]: Media transcoder.
+- [GitHub Actions][github-actions-link]: CI and automation runner.
+- [GitHub CLI][github-cli-link]: Command-line client for GitHub.
+- [GitHub Copilot][github-copilot-link]: AI coding assistant and code reviewer.
+- [GitHub Dependabot][github-dependabot-link]: Dependency update bot.
+- [Hugo][hugo-link]: Static site generator.
+- [jq][jq-link]: JSON processor.
+- [markdownlint-cli2][markdownlint-cli2-link]: Markdown linter.
+- [mypy][mypy-link]: Static type checker for Python.
+- [Nerdbank.GitVersioning][nerdbank-gitversioning-link]: Version computation from git height.
+- [PaperMod][papermod-link]: Hugo theme.
+- [Pillow][pillow-link]: Imaging library for Python.
+- [Playwright][playwright-link]: Browser automation framework.
+- [pyright][pyright-link]: Static type checker for Python.
+- [pytest][pytest-link]: Test framework for Python.
+- [pytest-cov][pytest-cov-link]: Coverage plugin for pytest.
+- [PyYAML][pyyaml-link]: YAML parser for Python.
+- [Qodo][qodo-link]: AI code review service.
+- [ruff][ruff-link]: Python linter and formatter.
+- [ShellCheck][shellcheck-link]: Shell script linter.
+- [shfmt][shfmt-link]: Shell script formatter.
+- [uv][uv-link]: Python package and project manager.
+- [wp2hugo][wp2hugo-link]: WordPress to Hugo converter.
+
+## License
 
 Licensed under the [MIT License][license]\
 ![GitHub License][license-shield]
 
 <!-- Shields -->
 
+[coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/Blog/main?logo=codecov&label=Coverage
 [last-commit-shield]: https://img.shields.io/github/last-commit/ptr727/Blog?logo=github&label=Last%20Commit
 [license-shield]: https://img.shields.io/github/license/ptr727/Blog?label=License
 [pre-release-version-shield]: https://img.shields.io/github/v/release/ptr727/Blog?include_prereleases&filter=*-g*&label=GitHub%20Pre-Release&logo=github
@@ -234,6 +266,7 @@ Licensed under the [MIT License][license]\
 
 [actions-link]: https://github.com/ptr727/Blog/actions
 [commits-link]: https://github.com/ptr727/Blog/commits
+[coverage-link]: https://app.codecov.io/gh/ptr727/Blog/tree/main
 [discussions-link]: https://github.com/ptr727/Blog/discussions
 [github-link]: https://github.com/ptr727/Blog
 [issues-link]: https://github.com/ptr727/Blog/issues
@@ -268,7 +301,35 @@ Licensed under the [MIT License][license]\
 <!-- External -->
 
 [blog-link]: https://blog.insanegenius.com
+[brotli-link]: https://github.com/google/brotli
 [caddy-link]: https://caddyserver.com
+[chetan-git-restore-mtime-action-link]: https://github.com/chetan/git-restore-mtime-action
+[codecov-link]: https://about.codecov.io/
+[coderabbit-link]: https://www.coderabbit.ai/
+[cspell-link]: https://cspell.org
+[docker-link]: https://www.docker.com/
+[editorconfig-checker-link]: https://github.com/editorconfig-checker/editorconfig-checker
 [family-link]: https://viljoen.family
+[ffmpeg-link]: https://www.ffmpeg.org/
+[github-actions-link]: https://github.com/actions
+[github-cli-link]: https://cli.github.com/
+[github-copilot-link]: https://github.com/features/copilot
+[github-dependabot-link]: https://github.com/dependabot
 [hugo-link]: https://gohugo.io
+[jq-link]: https://jqlang.org/
+[markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
+[mypy-link]: https://mypy-lang.org/
+[nerdbank-gitversioning-link]: https://github.com/dotnet/Nerdbank.GitVersioning
 [papermod-link]: https://github.com/adityatelange/hugo-PaperMod
+[pillow-link]: https://python-pillow.org/
+[playwright-link]: https://playwright.dev/
+[pyright-link]: https://github.com/microsoft/pyright
+[pytest-cov-link]: https://github.com/pytest-dev/pytest-cov
+[pytest-link]: https://docs.pytest.org/
+[pyyaml-link]: https://pyyaml.org/
+[qodo-link]: https://www.qodo.ai/
+[ruff-link]: https://docs.astral.sh/ruff/
+[shellcheck-link]: https://www.shellcheck.net/
+[shfmt-link]: https://github.com/mvdan/sh
+[uv-link]: https://docs.astral.sh/uv/
+[wp2hugo-link]: https://github.com/ashishb/wp2hugo

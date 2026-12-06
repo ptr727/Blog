@@ -86,6 +86,8 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = REPO / "checks" / "media-redactions.json"
 REQUIREMENTS = pathlib.Path(__file__).resolve().with_name("requirements.txt")
 FILL = (0, 0, 0)
+# Named, so the formatter keeps an except form an older python3 still parses on a direct run.
+MANIFEST_ERRORS = (ValueError, KeyError, TypeError, AttributeError)
 PNG_COLOR_CHUNKS = (b"gAMA", b"cHRM", b"sRGB")
 
 sys.path.insert(0, str(REPO / "checks"))
@@ -200,7 +202,7 @@ def results_in(text: bytes | str) -> set[str]:
     """The result hashes one revision of the manifest records, none if it does not parse."""
     try:
         entries = json.loads(text)["files"].values()
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except MANIFEST_ERRORS:
         return set()
     return {
         entry["result"]

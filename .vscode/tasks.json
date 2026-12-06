@@ -58,8 +58,11 @@
     {
       "label": "Check: URL Parity",
       "type": "process",
-      "command": "checks/url_parity_gate.py",
+      "command": "uv",
       "args": [
+        "run",
+        "--no-project",
+        "checks/url_parity_gate.py",
         "public"
       ],
       "dependsOn": "Build: Site",
@@ -68,8 +71,11 @@
     {
       "label": "Check: CSP",
       "type": "process",
-      "command": "checks/csp_gate.py",
+      "command": "uv",
       "args": [
+        "run",
+        "--no-project",
+        "checks/csp_gate.py",
         "public"
       ],
       "dependsOn": "Build: Site",

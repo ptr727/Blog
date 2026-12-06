@@ -6,7 +6,12 @@
         "[markdown]": { "files.trimTrailingWhitespace": false },
         "[plaintext]": { "files.trimTrailingWhitespace": false },
         "files.encoding": "utf8",
-        "git.alwaysSignOff": true
+        "git.alwaysSignOff": true,
+        "[python]": {
+            "editor.defaultFormatter": "charliermarsh.ruff",
+            "editor.formatOnSave": true,
+            "editor.codeActionsOnSave": { "source.organizeImports": "explicit" }
+        }
     },
     "extensions": {
         "recommendations": [
@@ -14,7 +19,11 @@
             "editorconfig.editorconfig",
             "fanaticpythoner.better-todo-tree",
             "streetsidesoftware.code-spell-checker",
-            "yzhang.markdown-all-in-one"
+            "yzhang.markdown-all-in-one",
+            "ms-python.python",
+            "ms-python.vscode-pylance",
+            "charliermarsh.ruff",
+            "ms-python.mypy-type-checker"
         ]
     }
 }

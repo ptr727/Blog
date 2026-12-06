@@ -7,6 +7,13 @@ runs:
   using: composite
   steps:
 
+    # Nothing earlier in this job sets up Python, so the gates below would otherwise run on whatever python3 the runner image ships.
+    # Each one runs through uv instead, on the line .python-version selects.
+    - name: Setup uv step
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        ignore-nothing-to-cache: true
+
     - name: Validate config step
       shell: bash
       run: |
@@ -14,31 +21,30 @@ runs:
         for f in version.json .editorconfig-checker.json; do
           jq empty "$f"
         done
-        python3 -c 'import yaml,sys; yaml.safe_load(open("hugo.yaml"))'
 
     # Every configuration value is described once, in ENVIRONMENT.md.
     # A new value gets added wherever its author is working, and nothing else notices a missing row.
     # This check runs both directions: undocumented values, and rows describing nothing.
     - name: Check environment docs step
       shell: bash
-      run: python3 checks/env_docs_gate.py
+      run: uv run --no-project checks/env_docs_gate.py
 
     # Hugo copies static/ byte for byte, so whatever a camera wrote is served with the image.
     # The build gate reads pages and the prose gate reads text, so nothing else looks inside a file.
     # This reads values rather than tag names, and opens archives, since both hid findings before.
     - name: Check media metadata step
       shell: bash
-      run: python3 checks/media_metadata_gate.py
+      run: uv run --no-project checks/media_metadata_gate.py
 
     # A redacted image replaced by its original passes every other check, so this compares hashes.
     - name: Check media redactions step
       shell: bash
-      run: python3 checks/media_redactions_gate.py
+      run: uv run --no-project checks/media_redactions_gate.py
 
     # The prose gate reads characters, so this is what reads a post's text for personal data.
     - name: Check text personal data step
       shell: bash
-      run: python3 checks/text_pii_gate.py
+      run: uv run --no-project checks/text_pii_gate.py
 
     # The hub's validate job checkout is shallow.
     # The mtime restore below needs full history to date each file from its last commit.

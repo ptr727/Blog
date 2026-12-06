@@ -65,6 +65,13 @@ runs:
       if: inputs.mode == 'build'
       uses: ./.github/actions/install-hugo
 
+    # The release script runs its gates through uv, and nothing earlier in this job installs it.
+    - name: Setup uv step
+      if: inputs.mode == 'build'
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        ignore-nothing-to-cache: true
+
     - name: Assemble release bundle step
       if: inputs.mode == 'build'
       shell: bash
