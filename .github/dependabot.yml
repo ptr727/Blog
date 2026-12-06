@@ -8,7 +8,9 @@ updates:
 
   - package-ecosystem: "github-actions"
     target-branch: "main"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "daily"
     groups:
@@ -18,7 +20,9 @@ updates:
 
   - package-ecosystem: "github-actions"
     target-branch: "develop"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "daily"
     groups:

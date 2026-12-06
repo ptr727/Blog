@@ -7,7 +7,7 @@ How the site is built, released, and served. The release is a **self-contained b
 | Tool | Used by | Needed for | Install |
 | --- | --- | --- | --- |
 | `hugo` (extended) | `make-release.sh` | building the site | see below |
-| `python3` (3.10+) | `url_parity_gate.py`, `csp_gate.py`, `csp_browser_gate.py`, `capture/build_redirects.py` | the build-time gates, the browser trial, regenerating maps | `apt install python3` |
+| `python3` (3.10+) | `capture/build_redirects.py` | regenerating maps | `apt install python3` |
 | PyYAML | `capture/clean_content.py` | reading front matter during a conversion | `apt install python3-yaml` |
 | `rsync` | `make-release.sh` | installing a release, hard-linking unchanged files | `apt install rsync` |
 | `gzip` | `make-release.sh` | precompression | coreutils, already present |
@@ -15,7 +15,7 @@ How the site is built, released, and served. The release is a **self-contained b
 | `curl` 7.84+ | `check-live-urls.sh` | verifying a running server, reading a header with `%header{}` | `apt install curl` |
 | `bash` 4.4+ | all scripts | arrays, `mapfile` | already present |
 | `docker` | serving, `csp_browser_gate.py` | running Caddy, the headless browser | orchestrated elsewhere |
-| `uv` | `csp_browser_gate.py` | installing Playwright in the browser container | the upstream installer |
+| `uv` | `make-release.sh`, `url_parity_gate.py`, `csp_gate.py`, `csp_browser_gate.py` | running each gate on the Python line `.python-version` selects, installing Playwright in the browser container | the upstream installer |
 
 **These scripts run on Linux, which is a dependency ceiling rather than an omission.** They use
 `mv -Tf`, `find -printf`, `mapfile`, and `sed -i` without an argument, all of which are GNU or

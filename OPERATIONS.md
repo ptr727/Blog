@@ -80,7 +80,7 @@ A documentation-only or workflow-only change does not need this. A change to a p
 ```sh
 set -e
 set -a; . ~/.secrets/blog_local_staging.env; set +a
-checks/csp_browser_gate.py "$SITE_BASE_URL"
+uv run --no-project checks/csp_browser_gate.py "$SITE_BASE_URL"
 ```
 
 - **It needs Docker and `uv` on the host, and no browser.** Chromium runs in the Playwright image [`checks/browser/Dockerfile`](./checks/browser/Dockerfile) pins, where Dependabot moves it. `uv` installs the Playwright package inside it at the image tag's own version, so the two cannot drift. Its cache is `UV_CACHE_DIR` where that is set, or a directory under the system temporary root.
