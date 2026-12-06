@@ -55,10 +55,9 @@ NO_REQUIRED_ARGUMENT = frozenset(
 )
 
 # Refusals besides the unknown flag, each of which a shell script answers with 64.
+# A script whose own suite already runs its refusals is left to that suite.
 REFUSED_TOO = {
-    "capture/run-wp2hugo.sh": (("extra",),),
     "checks/check-live-urls.sh": ((), ("https://example.invalid", "extra")),
-    "deploy/make-release.sh": (("", "refused", "extra"),),
 }
 
 REFUSED_AS_OPTION = re.compile(
