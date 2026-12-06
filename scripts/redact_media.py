@@ -200,7 +200,7 @@ def results_in(text: bytes | str) -> set[str]:
     """The result hashes one revision of the manifest records, none if it does not parse."""
     try:
         entries = json.loads(text)["files"].values()
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError):  # fmt: skip
         return set()
     return {
         entry["result"]

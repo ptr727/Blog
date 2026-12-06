@@ -12,7 +12,8 @@ The blog's public address is [blog.insanegenius.com][blog-link].
 ### Build Status <!-- omit from toc -->
 
 [![Release Status][release-status-shield]][actions-link]\
-[![Last Commit][last-commit-shield]][commits-link]
+[![Last Commit][last-commit-shield]][commits-link]\
+[![Coverage][coverage-shield]][coverage-link]
 
 ### Releases <!-- omit from toc -->
 
@@ -254,6 +255,7 @@ Licensed under the [MIT License][license]\
 
 <!-- Shields -->
 
+[coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/Blog/main?logo=codecov&label=Coverage
 [last-commit-shield]: https://img.shields.io/github/last-commit/ptr727/Blog?logo=github&label=Last%20Commit
 [license-shield]: https://img.shields.io/github/license/ptr727/Blog?label=License
 [pre-release-version-shield]: https://img.shields.io/github/v/release/ptr727/Blog?include_prereleases&filter=*-g*&label=GitHub%20Pre-Release&logo=github
@@ -264,6 +266,7 @@ Licensed under the [MIT License][license]\
 
 [actions-link]: https://github.com/ptr727/Blog/actions
 [commits-link]: https://github.com/ptr727/Blog/commits
+[coverage-link]: https://app.codecov.io/gh/ptr727/Blog/tree/main
 [discussions-link]: https://github.com/ptr727/Blog/discussions
 [github-link]: https://github.com/ptr727/Blog
 [issues-link]: https://github.com/ptr727/Blog/issues
