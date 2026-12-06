@@ -94,13 +94,14 @@ checks/csp_browser_gate.py "$SITE_BASE_URL"
 
 ```sh
 set -e
+export UV_PYTHON=3.12
 cd checks
 uvx ruff@latest check .
 uvx ruff@latest format --check .
 uvx mypy@latest
 uvx coverage@latest run -m unittest discover -s tests
 cd ../scripts
-uv venv --clear --python 3.12
+uv venv --clear
 uv pip install -r requirements.txt
 uvx ruff@latest check .
 uvx ruff@latest format --check .
