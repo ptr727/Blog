@@ -61,8 +61,11 @@ fi
 exec "$REAL_RSYNC" "$@"
 """,
     "rm": """#!/bin/sh
+for last; do :; done
+case "$last" in
+*/.pruned) [ "$RM_REFUSES" != pruned ] || exit 1 ;;
+esac
 if [ "$HANG_AT" = prune ]; then
-    for last; do :; done
     case "$last" in
     */.pruned)
         if [ -d "$last" ] && [ ! -s "$READY" ]; then
@@ -226,10 +229,12 @@ class MakeReleaseInterruptTests(unittest.TestCase):
     def releases(self) -> list[str]:
         return sorted(path.name for path in (self.root / "releases").iterdir())
 
-    def assert_root_unchanged(self) -> None:
+    def assert_root_unchanged(self, leftover: bool = False) -> None:
+        """Assert releases/ and current as setUp left them, with a leftover under .pruned only where expected."""
         self.assertEqual(os.readlink(self.root / "current"), PREVIOUS)
         self.assertEqual(self.releases(), sorted([*OLDER, "previous"]))
         self.assertFalse((self.root / ".current.tmp").is_symlink())
+        self.assertEqual((self.root / ".pruned").exists(), leftover)
 
     def test_sigterm_while_installing_removes_the_partial_release(self) -> None:
         self.interrupt("rsync", signal.SIGTERM)
@@ -256,6 +261,27 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 23, result.stderr)
         self.assert_root_unchanged()
+
+    def test_failed_removal_keeps_the_status_and_releases_unchanged(self) -> None:
+        self.env.update(HANG_AT="", FAIL_AT="rsync", RM_REFUSES="pruned")
+        result = subprocess.run(
+            ["bash", str(self.tree / "deploy/make-release.sh"), "", "failed"],
+            cwd=self.tree,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 23, result.stderr)
+        self.assertIn("could not remove", result.stderr)
+        self.assert_root_unchanged(leftover=True)
+
+    def test_failed_removal_after_sigterm_still_dies_by_the_signal(self) -> None:
+        self.env["RM_REFUSES"] = "pruned"
+        output = self.interrupt("rsync", signal.SIGTERM)
+        self.assertIn("could not remove", output)
+        self.assert_root_unchanged(leftover=True)
 
     def test_sigterm_while_building_stops_the_build(self) -> None:
         self.interrupt("hugo", signal.SIGTERM)

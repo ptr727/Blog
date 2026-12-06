@@ -120,22 +120,28 @@ command -v uv >/dev/null || {
 
 pids=()
 n=0
-# Each is set only once this run creates the path, so the cleanup never removes what an earlier run made.
+# The release and the temporary link are set only once this run creates them, so the cleanup never removes an earlier run's.
 release_dir=""
 current_tmp=""
+# The prune directory holds only what is being removed, so the cleanup clears it whichever run left it.
 pruned=""
 
 # An unfinished release blocks a rerun under the same version, so a failed run removes it as an interrupted one does.
+# It leaves releases/ by one rename first, so a removal cut short or racing rsync's own forks leaves nothing there.
 # A release current already names is live, and stays.
+# Each step is a condition, so a failure prints and changes neither the exit status nor the signal death.
 cleanup() {
-	if [ -n "$current_tmp" ]; then
-		rm -f -- "$current_tmp"
+	if [ -n "$current_tmp" ] && ! rm -f -- "$current_tmp"; then
+		echo "make-release.sh: could not remove $current_tmp" >&2
 	fi
-	if [ -n "$release_dir" ] && [ "$(readlink "$ROOT/current" 2>/dev/null || :)" != "releases/$VERSION" ]; then
-		rm -rf -- "$release_dir"
+	if [ -n "$release_dir" ] && [ -e "$release_dir" ] && [ "$(readlink "$ROOT/current" 2>/dev/null || :)" != "releases/$VERSION" ]; then
+		pruned="$ROOT/.pruned"
+		if ! { mkdir -p -- "$pruned" && mv -T -- "$release_dir" "$pruned/$VERSION.$$"; }; then
+			echo "make-release.sh: could not move the unfinished $release_dir out of releases/" >&2
+		fi
 	fi
-	if [ -n "$pruned" ]; then
-		rm -rf -- "$pruned"
+	if [ -n "$pruned" ] && ! rm -rf -- "$pruned"; then
+		echo "make-release.sh: could not remove $pruned, which the next run clears" >&2
 	fi
 }
 
@@ -165,12 +171,13 @@ trap 'on_signal TERM 143' TERM
 
 # A trap runs only once a foreground command returns, while a trapped signal ends a wait at once.
 run_child() {
-	local i="$n"
+	local i="$n" status=0
 	"$@" &
 	pids[n]=$!
 	n=$((n + 1))
-	wait "${pids[i]}"
+	wait "${pids[i]}" || status=$?
 	unset 'pids[i]'
+	return "$status"
 }
 
 cd "$REPO"
