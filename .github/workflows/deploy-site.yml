@@ -42,7 +42,7 @@ jobs:
   validate:
     name: Validate sources job
     needs: [ assert-ref ]
-    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@27c9e5cfb52f0af44eb5d7cce17ed9de3fb59a71 # 2.0.1668
+    uses: ptr727/ProjectTemplate/.github/workflows/validate-task.yml@5e21428b3a96941b4be0d73dc0739fa6faa8c803 # 2.0.1676
     permissions:
       contents: read
     with:
@@ -60,7 +60,7 @@ jobs:
   deploy:
     name: Deploy site job
     needs: [ validate ]
-    uses: ptr727/ProjectTemplate/.github/workflows/deploy-site-task.yml@27c9e5cfb52f0af44eb5d7cce17ed9de3fb59a71 # 2.0.1668
+    uses: ptr727/ProjectTemplate/.github/workflows/deploy-site-task.yml@5e21428b3a96941b4be0d73dc0739fa6faa8c803 # 2.0.1676
     with:
       environment: ${{ inputs.environment }}
     permissions:
