@@ -45,6 +45,8 @@ This repo carries no secrets registry of its own. The required and forbidden rep
 python3 spec/audit.py Blog
 ```
 
+`spec/audit.py` reads the hub's history, so a shallow hub clone reports one ERROR in place of its findings, and `git fetch --unshallow origin` is the remedy. Writing a missing name is a fix outside this read-only audit. `repo-config/configure.sh apply "<owner>/<repo>" "<model>" --secrets-only` makes it, rewrites every owed secret from the host's `~/.secrets/` directory, and runs no other apply group.
+
 The baseline is two required names, `CODEGEN_APP_CLIENT_ID` and `CODEGEN_APP_PRIVATE_KEY`, in both the Actions and the Dependabot store, and one forbidden name, `CODEGEN_APP_ID`. `CODEGEN_APP_ID` is forbidden because the App-token action takes `client-id`, and the deprecated `app-id` name silently does nothing. Read the names from the run rather than from this paragraph when the two disagree, since the hub computes them and this restates them.
 
 ```sh
