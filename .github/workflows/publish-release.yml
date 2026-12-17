@@ -1,7 +1,7 @@
 name: Publish project release action
 
 # Publishing model: dispatch-only.
-# A release ships only when the maintainer dispatches one.
+# Nothing downstream pulls this repository automatically, so the maintainer ships a release on demand.
 
 on:
   workflow_dispatch:
