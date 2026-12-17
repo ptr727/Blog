@@ -266,7 +266,6 @@ Licensed under the [MIT License][license]\
 
 [actions-link]: https://github.com/ptr727/Blog/actions
 [commits-link]: https://github.com/ptr727/Blog/commits
-[coverage-link]: https://app.codecov.io/gh/ptr727/Blog/tree/main
 [discussions-link]: https://github.com/ptr727/Blog/discussions
 [github-link]: https://github.com/ptr727/Blog
 [issues-link]: https://github.com/ptr727/Blog/issues
@@ -306,6 +305,7 @@ Licensed under the [MIT License][license]\
 [chetan-git-restore-mtime-action-link]: https://github.com/chetan/git-restore-mtime-action
 [codecov-link]: https://about.codecov.io/
 [coderabbit-link]: https://www.coderabbit.ai/
+[coverage-link]: https://app.codecov.io/gh/ptr727/Blog/tree/main
 [cspell-link]: https://cspell.org
 [docker-link]: https://www.docker.com/
 [editorconfig-checker-link]: https://github.com/editorconfig-checker/editorconfig-checker
