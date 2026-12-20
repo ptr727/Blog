@@ -17,8 +17,6 @@ usage() {
 	echo "       exits 64 only on a refused argument, which changes nothing"
 }
 
-pids=()
-n=0
 # The staging directory and the temporary link are set only while this run holds them, so the cleanup never removes an earlier run's.
 stage_dir=""
 current_tmp=""
@@ -156,8 +154,10 @@ command -v uv >/dev/null || {
 }
 
 # A background child starts with SIGINT ignored, so the children get SIGTERM whichever signal arrived.
+# jobs -pr lists a child from the moment & starts it, so one interrupted before the script reads $! is stopped too.
 on_signal() {
-	local signal="$1" status="$2" deadline
+	local signal="$1" status="$2" deadline pids=() survivors=()
+	mapfile -t pids < <(jobs -pr)
 	if [ "${#pids[@]}" -gt 0 ]; then
 		kill "${pids[@]}" 2>/dev/null || :
 		deadline=$((SECONDS + 10))
@@ -165,7 +165,10 @@ on_signal() {
 			sleep 0.1 || :
 		done
 		if kill -0 "${pids[@]}" 2>/dev/null; then
-			kill -s KILL "${pids[@]}" 2>/dev/null || :
+			mapfile -t survivors < <(jobs -pr)
+			if [ "${#survivors[@]}" -gt 0 ]; then
+				kill -s KILL "${survivors[@]}" 2>/dev/null || :
+			fi
 		fi
 		wait "${pids[@]}" || :
 	fi
@@ -175,17 +178,15 @@ on_signal() {
 	exit "$status"
 }
 
-trap 'on_signal INT 130' INT
-trap 'on_signal TERM 143' TERM
+# Both signals are ignored first, since a second one could otherwise restart the bound or end the cleanup by another signal.
+trap "trap '' INT TERM; on_signal INT 130" INT
+trap "trap '' INT TERM; on_signal TERM 143" TERM
 
 # A trap runs only once a foreground command returns, while a trapped signal ends a wait at once.
 run_child() {
-	local i="$n" status=0
+	local status=0
 	"$@" &
-	pids[n]=$!
-	n=$((n + 1))
-	wait "${pids[i]}" || status=$?
-	unset 'pids[i]'
+	wait "$!" || status=$?
 	return "$status"
 }
 
