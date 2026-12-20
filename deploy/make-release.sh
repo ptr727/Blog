@@ -154,7 +154,7 @@ command -v uv >/dev/null || {
 }
 
 # A background child starts with SIGINT ignored, so the children get SIGTERM whichever signal arrived.
-# jobs -pr lists a child from the moment & starts it, so one interrupted before the script reads $! is stopped too.
+# Bash lists a child in `jobs -pr` from the moment `&` starts it, so a child interrupted before `run_child` reaches its wait is stopped too.
 on_signal() {
 	local signal="$1" status="$2" deadline pids=() survivors=()
 	mapfile -t pids < <(jobs -pr)
