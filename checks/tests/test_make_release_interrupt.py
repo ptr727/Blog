@@ -56,6 +56,7 @@ if [ "$HANG_AT" = rsync ] || [ "$FAIL_AT" = rsync ]; then
     mkdir -p "$dest"
     echo '<html></html>' >"$dest/partial.html"
     [ "$FAIL_AT" != rsync ] || exit "${FAIL_STATUS:-23}"
+    [ "$IGNORE_TERM" != 1 ] || trap '' TERM
     echo $$ >"$READY"
     exec sleep 60
 fi
@@ -329,6 +330,28 @@ class MakeReleaseInterruptTests(unittest.TestCase):
         output = self.interrupt("rsync", signal.SIGTERM)
         self.assertIn("could not remove", output)
         self.assert_root_unchanged(leftover=True)
+
+    def test_second_sigterm_inside_the_bound_does_not_restart_it(self) -> None:
+        # The stub ignores SIGTERM, so the trap waits out its 10 second bound and then sends SIGKILL.
+        self.env["IGNORE_TERM"] = "1"
+        process, stub_pid = self.start("rsync")
+        sent_at = time.monotonic()
+        process.send_signal(signal.SIGTERM)
+        time.sleep(7)
+        process.send_signal(signal.SIGTERM)
+        returncode = process.wait(timeout=30)
+        elapsed = time.monotonic() - sent_at
+        output = self.log.read_text()
+
+        self.assertEqual(returncode, -signal.SIGTERM, output)
+        self.assertEqual(output.count("interrupted by SIGTERM"), 1, output)
+        # A second signal that restarted the bound would hold the run until about 17 seconds.
+        self.assertLess(elapsed, 14, "the second signal restarted the bound")
+        with self.assertRaises(
+            ProcessLookupError, msg="the stub ignoring SIGTERM outlived the script"
+        ):
+            os.kill(stub_pid, 0)
+        self.assert_root_unchanged()
 
     def test_sigterm_while_building_stops_the_build(self) -> None:
         self.interrupt("hugo", signal.SIGTERM)
