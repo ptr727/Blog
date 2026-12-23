@@ -216,11 +216,13 @@ The deploy root and the base URL come from a file per environment in `~/.secrets
 
 The third-party tools, libraries, and actions this project depends on.
 
+- [actionlint][actionlint-link]: GitHub Actions workflow linter.
 - [brotli][brotli-link]: Compression algorithm and command-line tool.
 - [Caddy][caddy-link]: Web server.
 - [chetan/git-restore-mtime-action][chetan-git-restore-mtime-action-link]: GitHub action that restores file modification times from git history.
 - [Codecov][codecov-link]: Coverage reporting service.
 - [CodeRabbit][coderabbit-link]: AI code review service.
+- [coverage.py][coveragepy-link]: Code coverage tool for Python.
 - [cspell][cspell-link]: Spell checker.
 - [Docker][docker-link]: Container build and runtime platform.
 - [editorconfig-checker][editorconfig-checker-link]: Line-ending and whitespace linter.
@@ -237,6 +239,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [PaperMod][papermod-link]: Hugo theme.
 - [Pillow][pillow-link]: Imaging library for Python.
 - [Playwright][playwright-link]: Browser automation framework.
+- [pre-commit][pre-commit-link]: Git hook manager.
 - [pyright][pyright-link]: Static type checker for Python.
 - [pytest][pytest-link]: Test framework for Python.
 - [pytest-cov][pytest-cov-link]: Coverage plugin for pytest.
@@ -299,6 +302,7 @@ Licensed under the [MIT License][license]\
 
 <!-- External -->
 
+[actionlint-link]: https://github.com/rhysd/actionlint
 [blog-link]: https://blog.insanegenius.com
 [brotli-link]: https://github.com/google/brotli
 [caddy-link]: https://caddyserver.com
@@ -306,6 +310,7 @@ Licensed under the [MIT License][license]\
 [codecov-link]: https://about.codecov.io/
 [coderabbit-link]: https://www.coderabbit.ai/
 [coverage-link]: https://app.codecov.io/gh/ptr727/Blog/tree/main
+[coveragepy-link]: https://coverage.readthedocs.io/
 [cspell-link]: https://cspell.org
 [docker-link]: https://www.docker.com/
 [editorconfig-checker-link]: https://github.com/editorconfig-checker/editorconfig-checker
@@ -323,6 +328,7 @@ Licensed under the [MIT License][license]\
 [papermod-link]: https://github.com/adityatelange/hugo-PaperMod
 [pillow-link]: https://python-pillow.org/
 [playwright-link]: https://playwright.dev/
+[pre-commit-link]: https://pre-commit.com/
 [pyright-link]: https://github.com/microsoft/pyright
 [pytest-cov-link]: https://github.com/pytest-dev/pytest-cov
 [pytest-link]: https://docs.pytest.org/
