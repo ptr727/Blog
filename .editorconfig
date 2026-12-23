@@ -42,6 +42,10 @@ indent_size = 2
 [*.{yml,yaml}]
 indent_size = 2
 
+# Web frontend files
+[*.{ts,tsx,js,jsx,mjs,cjs,css,scss,html}]
+indent_size = 2
+
 # Windows batch and command scripts: a CRLF exception to the `[*]` LF default above.
 [*.{bat,cmd}]
 end_of_line = crlf
@@ -310,6 +314,10 @@ resharper_csharp_var_when_type_is_not_apparent = false
 # JSON, including the parity-gate fixtures and `version.json`
 [*.json]
 indent_size = 2
+
+# These site files are written at 4 spaces, against the web frontend default above.
+[{assets/css/extended/custom.css,layouts/baseof.html,layouts/shortcodes/gallery.html,layouts/shortcodes/parallaxblur.html}]
+indent_size = 4
 
 # Byte-preserve the data directories.
 # These are 566 MB of images, a video, and archives carried from the WordPress export.
