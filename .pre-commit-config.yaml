@@ -2,6 +2,7 @@
 # Install it with `uv tool install pre-commit` once per host.
 # Enable it once per clone with `python3 hub_fetch_run.py scripts/enable_hooks.py`.
 # The ruff and type-check hooks run natively, with no Docker, via uvx.
+# `uv tool run` does not read .python-version, so each type-check entry names the line that file selects.
 # Every ruff entry keeps `--extend-exclude ./hub_fetch_run.py --force-exclude`.
 # The type-check hook in scripts/ installs that directory's requirements.txt beside mypy, so it needs no .venv.
 # The prose/EOL hooks fetch their scripts fresh from ptr727/ProjectTemplate's `main` branch via hub_fetch_run.py, rather than vendoring or pinning a copy.
@@ -21,12 +22,12 @@ repos:
         pass_filenames: false
       - id: type-check-checks
         name: mypy (checks)
-        entry: uv --directory checks tool run mypy@latest
+        entry: uv --directory checks tool run --python 3.14 mypy@latest
         language: system
         pass_filenames: false
       - id: type-check-scripts
         name: mypy (scripts)
-        entry: uv --directory scripts tool run --with-requirements requirements.txt mypy@latest
+        entry: uv --directory scripts tool run --python 3.14 --with-requirements requirements.txt mypy@latest
         language: system
         pass_filenames: false
       - id: prose-gate
