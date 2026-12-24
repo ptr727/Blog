@@ -51,9 +51,7 @@
       "problemMatcher": []
     },
     // Python language group, one set of tasks per directory the validator's `python-directories` input names.
-    // The checks/ tree is standard library only, so its tools run through uvx and its tests under unittest.
     // The scripts/ tree is in pip form, so its type check and tests run against the .venv its requirements.txt fills.
-    // A uvx run does not read .python-version, so each uvx mypy or coverage task names the line that file selects.
     {
       "label": "ruff format: checks",
       "type": "process",
@@ -105,8 +103,8 @@
     {
       "label": "Python Types: checks",
       "type": "process",
-      "command": "uvx",
-      "args": [ "--python", "3.14", "mypy@latest" ],
+      "command": "uv",
+      "args": [ "run", "--no-project", "--isolated", "--with", "mypy", "mypy" ],
       "options": { "cwd": "${workspaceFolder}/checks" },
       "problemMatcher": [],
       "presentation": {
@@ -147,8 +145,8 @@
     {
       "label": "Python Test: checks",
       "type": "process",
-      "command": "uvx",
-      "args": [ "--python", "3.14", "coverage@latest", "run", "-m", "unittest", "discover", "-s", "tests" ],
+      "command": "uv",
+      "args": [ "run", "--no-project", "--isolated", "--with", "coverage", "coverage", "run", "-m", "unittest", "discover", "-s", "tests" ],
       "options": { "cwd": "${workspaceFolder}/checks" },
       "problemMatcher": [],
       "presentation": {
