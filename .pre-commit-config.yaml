@@ -1,11 +1,35 @@
-# Local pre-commit hooks, run by the pre-commit framework: the fleet's two shared doc gates.
-# Both fetch their script fresh from ptr727/ProjectTemplate's main branch via hub_fetch_run.py, never a pinned copy.
+# Local pre-commit hooks, run by the pre-commit framework: ruff and mypy over the two Python directories, and the fleet's two shared doc gates.
+# Install it with `uv tool install pre-commit` once per host.
+# Enable it once per clone with `python3 hub_fetch_run.py scripts/enable_hooks.py`.
+# The ruff and type-check hooks run natively, with no Docker, via uvx.
+# `uv tool run` does not read .python-version, so each type-check entry names the line that file selects.
+# Every ruff entry keeps `--extend-exclude ./hub_fetch_run.py --force-exclude`.
+# The type-check hook in scripts/ installs that directory's requirements.txt beside mypy, so it needs no .venv.
+# The prose/EOL hooks fetch their scripts fresh from ptr727/ProjectTemplate's `main` branch via hub_fetch_run.py, rather than vendoring or pinning a copy.
 # A fetch failure fails the commit, and it never silently skips the gate.
-# Install with `uv tool install pre-commit` once per host, then `python3 hub_fetch_run.py scripts/enable_hooks.py` in each clone.
-# Language formatting hooks are left out until the repo's own Python corpus passes them clean.
 repos:
   - repo: local
     hooks:
+      - id: ruff-format
+        name: ruff format --check
+        entry: uvx ruff@latest format --check --extend-exclude ./hub_fetch_run.py --force-exclude checks scripts
+        language: system
+        pass_filenames: false
+      - id: ruff-check
+        name: ruff check
+        entry: uvx ruff@latest check --extend-exclude ./hub_fetch_run.py --force-exclude checks scripts
+        language: system
+        pass_filenames: false
+      - id: type-check-checks
+        name: mypy (checks)
+        entry: uv --directory checks tool run --python 3.14 mypy@latest
+        language: system
+        pass_filenames: false
+      - id: type-check-scripts
+        name: mypy (scripts)
+        entry: uv --directory scripts tool run --python 3.14 --with-requirements requirements.txt mypy@latest
+        language: system
+        pass_filenames: false
       - id: prose-gate
         name: prose/comment-style gate (diff-scoped, fetched fresh from ProjectTemplate@main)
         entry: uv run --no-project python hub_fetch_run.py .github/actions/prose-gate/prose_lint.py --skip-generated --diff-commit --
