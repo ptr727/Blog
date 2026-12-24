@@ -9,18 +9,25 @@ import io
 import json
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from collections.abc import Mapping
 from types import FrameType
 from unittest import mock
 
+import PIL
 from PIL import Image
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parent / "checks"))
+import media_metadata_gate as gate
+import media_redactions_gate as check
+
 import redact_media as redact
 
 
@@ -53,10 +60,14 @@ class RedactMediaTests(unittest.TestCase):
         self.addCleanup(paths.stop)
         self.git("init", "-q")
 
-    def add(self, name: str, data: bytes, entry: dict | None) -> pathlib.Path:
+    def add(
+        self, name: str, data: bytes, entry: Mapping[str, object] | None
+    ) -> pathlib.Path:
         path = self.repo / "static" / name
         path.write_bytes(data)
-        files = self.manifest()["files"] if self.manifest_path.exists() else {}
+        files: dict[str, object] = {}
+        if self.manifest_path.exists():
+            files.update(self.manifest()["files"])
         files[f"static/{name}"] = entry
         self.manifest_path.write_text(json.dumps({"files": files}, indent=2) + "\n")
         return path
@@ -86,8 +97,11 @@ class RedactMediaTests(unittest.TestCase):
         self.git("add", "checks", "static")
         self.git("commit", "-q", "-m", "round")
 
-    def manifest(self) -> dict:
-        return json.loads(self.manifest_path.read_text())
+    def manifest(self) -> dict[str, dict[str, dict[str, object]]]:
+        manifest: dict[str, dict[str, dict[str, object]]] = json.loads(
+            self.manifest_path.read_text()
+        )
+        return manifest
 
     def run_script(self, *argv: str) -> tuple[int, str]:
         out = io.StringIO()
@@ -101,7 +115,7 @@ class RedactMediaTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         entry = self.manifest()["files"]["static/a.jpg"]
         self.assertEqual(sha256(path.read_bytes()), entry["result"])
-        self.assertEqual(entry["declared"], redact.check.declared(entry))
+        self.assertEqual(entry["declared"], check.declared(entry))
         code, out = self.run_script("--record")
         self.assertEqual(code, 0, out)
         self.assertIn("1 already redacted", out)
@@ -130,7 +144,7 @@ class RedactMediaTests(unittest.TestCase):
     def test_unchanged_entry_is_compared_under_record(self) -> None:
         data = jpeg()
         entry = {"fill": [[8, 8, 24, 24]], "source": sha256(data), "result": "0" * 64}
-        entry["declared"] = redact.check.declared(entry)
+        entry["declared"] = check.declared(entry)
         self.add("a.jpg", data, entry)
         before = self.manifest_path.read_bytes()
         code, out = self.run_script("--record")
@@ -160,7 +174,7 @@ class RedactMediaTests(unittest.TestCase):
         recorded = self.manifest()["files"]["static/a.jpg"]
         self.assertEqual(recorded["result"], sha256(redacted))
         self.assertEqual(sha256(path.read_bytes()), recorded["result"])
-        self.assertEqual(recorded["declared"], redact.check.declared(recorded))
+        self.assertEqual(recorded["declared"], check.declared(recorded))
         self.add("a.jpg", older, recorded | {"declared": None})
         code, text = self.run_script("--record")
         self.assertEqual(code, 1)
@@ -243,9 +257,7 @@ class RedactMediaTests(unittest.TestCase):
     def test_unreadable_history_is_an_error(self) -> None:
         path = self.add("a.jpg", jpeg(), {"fill": [[8, 8, 24, 24]]})
         before = path.read_bytes()
-        with mock.patch.object(
-            redact.subprocess, "run", side_effect=FileNotFoundError("git")
-        ):
+        with mock.patch.object(subprocess, "run", side_effect=FileNotFoundError("git")):
             code, out = self.run_script("--record")
         self.assertEqual(code, 1)
         self.assertIn("cannot read the manifest's history", out)
@@ -265,7 +277,7 @@ class RedactMediaTests(unittest.TestCase):
 
     def test_pillow_other_than_the_pin_is_refused(self) -> None:
         self.add("a.jpg", jpeg(), {"fill": [[8, 8, 24, 24]], "crop": None})
-        with mock.patch.object(redact.PIL, "__version__", "0.0.0"):
+        with mock.patch.object(PIL, "__version__", "0.0.0"):
             code, out = self.run_script("--record")
         self.assertEqual(code, 1)
         self.assertIn("not the version requirements.txt pins", out)
@@ -387,11 +399,11 @@ class PinnedOutputTests(unittest.TestCase):
             with self.subTest(name=name):
                 data = (fixtures / name).read_bytes()
                 self.assertEqual(sha256(data), entry["source"], "fixture edited")
-                self.assertFalse(redact.gate.scan(data), "fixture not gate-clean")
+                self.assertFalse(gate.scan(data), "fixture not gate-clean")
                 self.assertEqual(
                     sha256(redact.redact(data, entry)),
                     entry["result"],
-                    f"{name} redacts to other bytes under Pillow {redact.PIL.__version__}",
+                    f"{name} redacts to other bytes under Pillow {PIL.__version__}",
                 )
 
 
@@ -427,11 +439,11 @@ redact.finish(*redact.run())
 class InterruptTests(unittest.TestCase):
     def test_handler_records_the_first_signal_when_interrupted_in_itself(self) -> None:
         with (
-            mock.patch.object(redact.signal, "signal") as install,
+            mock.patch.object(signal, "signal") as install,
             mock.patch.object(
-                redact.signal,
+                signal,
                 "getsignal",
-                return_value=redact.signal.default_int_handler,
+                return_value=signal.default_int_handler,
             ),
         ):
             received: list[int] = []
@@ -443,23 +455,23 @@ class InterruptTests(unittest.TestCase):
             if event == "call" and frame.f_code is on_signal.__code__:
                 sys.setprofile(None)
                 nested.append(1)
-                on_signal(redact.signal.SIGTERM, frame)
+                on_signal(signal.SIGTERM, frame)
 
         previous = sys.getprofile()
         sys.setprofile(hook)
         try:
             with self.assertRaises(KeyboardInterrupt):
-                on_signal(redact.signal.SIGINT, None)
+                on_signal(signal.SIGINT, None)
         finally:
             sys.setprofile(previous)
         self.assertEqual(nested, [1])
-        self.assertEqual(received, [redact.signal.SIGINT])
-        on_signal(redact.signal.SIGTERM, None)
-        self.assertEqual(received, [redact.signal.SIGINT])
+        self.assertEqual(received, [signal.SIGINT])
+        on_signal(signal.SIGTERM, None)
+        self.assertEqual(received, [signal.SIGINT])
 
     @unittest.skipIf(sys.platform == "win32", "no way to send SIGINT or SIGTERM")
     def test_signal_mid_write_dies_by_it_and_leaves_no_scratch(self) -> None:
-        for signum in (redact.signal.SIGINT, redact.signal.SIGTERM):
+        for signum in (signal.SIGINT, signal.SIGTERM):
             with self.subTest(signal=signum.name), tempfile.TemporaryDirectory() as tmp:
                 repo = pathlib.Path(tmp)
                 (repo / "checks").mkdir()
