@@ -12,12 +12,13 @@ import hashlib
 import json
 import pathlib
 import sys
+from collections.abc import Mapping
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = REPO / "checks" / "media-redactions.json"
 
 
-def declared(entry: dict) -> str:
+def declared(entry: Mapping[str, object]) -> str:
     """A digest of what an entry asks for, so an edit made without a rerun is caught."""
     spec = {"fill": entry.get("fill", []), "crop": entry.get("crop")}
     return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()

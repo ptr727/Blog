@@ -11,11 +11,9 @@ python_version = "3.14"
 platform = "linux"
 files = ["."]
 exclude = ['^\.venv/']
-
-# The media gates sit in checks/, a directory of its own that this one's type check does not read.
-[[tool.mypy.overrides]]
-module = ["media_metadata_gate", "media_redactions_gate"]
-ignore_missing_imports = true
+strict = true
+# The media gates sit in checks/, so their own annotations are read from there.
+mypy_path = "$MYPY_CONFIG_FILE_DIR/../checks"
 
 [tool.pyright]
 pythonVersion = "3.14"

@@ -97,7 +97,7 @@ def main() -> int:
     args = parser.parse_args()
 
     manifest = json.loads(MANIFEST.read_text())
-    corrections: dict[str, list[dict]] = {}
+    corrections: dict[str, list[dict[str, str]]] = {}
     for item in manifest["corrections"]:
         corrections.setdefault(item["file"], []).append(item)
     missing = sorted(
