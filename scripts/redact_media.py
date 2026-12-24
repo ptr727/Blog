@@ -56,7 +56,7 @@ import signal
 import struct
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from types import FrameType
 
 # The one invocation that installs the pinned Pillow, named by both refusals below.
@@ -127,8 +127,8 @@ def carry_png_color(source: bytes, result: bytes) -> bytes:
     return result[:ihdr_end] + extra + result[ihdr_end:]
 
 
-def boxes(entry: dict) -> list[list[int]]:
-    """The entry's fills, then its crop, each checked to be four integers."""
+def boxes(entry: Mapping[str, object]) -> tuple[list[list[int]], list[int] | None]:
+    """The entry's fills and its crop, each checked to be four integers."""
     fill, crop = entry.get("fill", []), entry.get("crop")
     if not isinstance(fill, list):
         raise TypeError(f"fill {fill!r} is not a list of boxes")
@@ -140,10 +140,10 @@ def boxes(entry: dict) -> list[list[int]]:
             and all(type(value) is int for value in box)
         ):
             raise ValueError(f"box {box!r} is not four integers")
-    return out
+    return out[: len(fill)], out[-1] if crop is not None else None
 
 
-def redact(data: bytes, entry: dict) -> bytes:
+def redact(data: bytes, entry: Mapping[str, object]) -> bytes:
     """Return the file's bytes with the entry's fills and crop applied."""
     source = Image.open(io.BytesIO(data))
     if source.format not in ("JPEG", "PNG") or source.mode not in ("RGB", "RGBA"):
@@ -158,16 +158,18 @@ def redact(data: bytes, entry: dict) -> bytes:
     if sampling == -1:
         raise ValueError("chroma subsampling the JPEG writer cannot reproduce")
     width, height = source.size
-    for x0, y0, x1, y1 in boxes(entry):
+    fills, crop = boxes(entry)
+    for x0, y0, x1, y1 in fills + ([crop] if crop is not None else []):
         if not (0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height):
             raise ValueError(f"box {[x0, y0, x1, y1]} is outside {width}x{height}")
     image = source.copy()
     draw = ImageDraw.Draw(image)
-    for x0, y0, x1, y1 in entry.get("fill", []):
+    for x0, y0, x1, y1 in fills:
         fill = FILL + (255,) if image.mode == "RGBA" else FILL
         draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=fill)
-    if entry.get("crop") is not None:
-        image = image.crop(tuple(entry["crop"]))
+    if crop is not None:
+        left, top, right, bottom = crop
+        image = image.crop((left, top, right, bottom))
 
     out = io.BytesIO()
     options = {}
