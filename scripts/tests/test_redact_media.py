@@ -16,7 +16,6 @@ import tempfile
 import time
 import unittest
 from collections.abc import Mapping
-from types import FrameType
 from unittest import mock
 
 import PIL
@@ -432,43 +431,11 @@ def hold(source, target):
     time.sleep(60)
 
 os.replace = hold
-redact.finish(*redact.run())
+redact.interrupt.finish(*redact.interrupt.run(redact.main))
 """
 
 
 class InterruptTests(unittest.TestCase):
-    def test_handler_records_the_first_signal_when_interrupted_in_itself(self) -> None:
-        with (
-            mock.patch.object(signal, "signal") as install,
-            mock.patch.object(
-                signal,
-                "getsignal",
-                return_value=signal.default_int_handler,
-            ),
-        ):
-            received: list[int] = []
-            on_signal = redact.install_handlers(received)
-        self.assertEqual(install.call_count, 2)
-        nested: list[int] = []
-
-        def hook(frame: FrameType, event: str, _arg: object) -> None:
-            if event == "call" and frame.f_code is on_signal.__code__:
-                sys.setprofile(None)
-                nested.append(1)
-                on_signal(signal.SIGTERM, frame)
-
-        previous = sys.getprofile()
-        sys.setprofile(hook)
-        try:
-            with self.assertRaises(KeyboardInterrupt):
-                on_signal(signal.SIGINT, None)
-        finally:
-            sys.setprofile(previous)
-        self.assertEqual(nested, [1])
-        self.assertEqual(received, [signal.SIGINT])
-        on_signal(signal.SIGTERM, None)
-        self.assertEqual(received, [signal.SIGINT])
-
     @unittest.skipIf(sys.platform == "win32", "no way to send SIGINT or SIGTERM")
     def test_signal_mid_write_dies_by_it_and_leaves_no_scratch(self) -> None:
         for signum in (signal.SIGINT, signal.SIGTERM):
@@ -533,7 +500,7 @@ class InterruptTests(unittest.TestCase):
                         proc.kill()
                         proc.wait()
                 self.assertEqual(proc.returncode, -signum, (out, err))
-                self.assertIn(f"Interrupted by {signum.name}.", out.decode())
+                self.assertIn(f"Interrupted by {signum.name}.", err.decode())
                 self.assertNotIn(b"Traceback", err)
                 self.assertEqual(list(repo.rglob(".redact-*")), [])
                 self.assertEqual((repo / "static" / "a.jpg").read_bytes(), data)

@@ -1,6 +1,6 @@
 # Provenance Capture
 
-Everything in this repository is derived. What it was derived *from* is a capture directory that lives outside it, and this directory holds the scripts that read that capture.
+Everything in this repository is derived. What it was derived *from* is a capture directory that lives outside it, and this directory holds the migration scripts that read that capture. The one that still runs, the redirect map generator, is [`scripts/build_redirects.py`](../scripts/build_redirects.py).
 
 The capture's path is `CAPTURE_ROOT`, recorded alongside the other values that name a machine rather than the project. It is environment-independent, so unlike a deploy root it belongs in `~/.secrets/blog_local_production.env` alone rather than in a copy per environment: there is one capture, and four copies of its path is four chances for three of them to be wrong. It is not a git repository, so it has no history to revert to, and it is read-only in normal use. Nothing here writes into it except the steps below that say they do.
 
@@ -41,7 +41,7 @@ Two downloads from the WordPress account, both from Tools then Export.
 
 ## Rebuilding from the exports
 
-In order. Each Python step is a dry run by default and takes `--apply` to write.
+In order. Each Python step under `capture/` is a dry run by default and takes `--apply` to write. The map generator has no dry run.
 
 Everything here is standard library except `clean_content.py`, which needs PyYAML to read front matter. It names the package if it is missing rather than raising an import error.
 
@@ -52,10 +52,10 @@ capture/run-wp2hugo.sh                        # convert, into $CAPTURE_ROOT/conv
 capture/clean_content.py --apply              # drop comments, reduce the front matter
 capture/restructure_content.py --apply        # reshape the tree to match the URLs
 capture/localize_external.py --apply          # pull the hotlinked images local
-capture/build_redirects.py                    # regenerate deploy/maps/
+scripts/build_redirects.py                    # regenerate deploy/maps/
 ```
 
-`build_redirects.py` is the only one that writes into this repository, and what it writes is committed. The other four write into the capture.
+`build_redirects.py` is the only one that writes into this repository, and what it writes is committed. The other four write into the capture. It sits in [`scripts/`](../scripts/) rather than here because it is not finished, so it is typed and tested like the other tools there.
 
 **The export is selected by content, never by filename.** An account holds several exports and a media-only one carries the attachments and no posts, so a glob would choose by filesystem order and converting the wrong one yields a site that builds and is empty. `build_redirects.py` makes the choice, and `run-wp2hugo.sh` asks it with `--print-export` rather than repeating the logic, so the conversion and the maps are provably built from the same file.
 
@@ -104,10 +104,10 @@ Seven scripts stayed behind, and each is named here so nobody goes looking for s
 | `inventory/fetch-at-risk.sh` | downloaded every hotlinked image with its size and SHA-256 | The manifest it wrote is the durable artifact. Re-verification reads the manifest and never re-fetches. |
 | `inventory/fetch-missing.sh` | fetched library media the crawl did not reach | Same shape, same reason. |
 | `inventory/fetch-unattached.sh` | fetched media listed in the export but never embedded in a post | Same shape, same reason. |
-| `build_redirects.py` at the capture root | an older copy of the generator | **Stale.** Superseded by the copy here. |
-| a second copy under the capture's own `checks/` | byte-identical to the one above | **Stale.** Superseded by the copy here. That directory belongs to the capture and is not this repository's `checks/`. |
+| `build_redirects.py` at the capture root | an older copy of the generator | **Stale.** Superseded by [`scripts/build_redirects.py`](../scripts/build_redirects.py). |
+| a second copy under the capture's own `checks/` | byte-identical to the one above | **Stale.** Superseded by the same file. That directory belongs to the capture and is not this repository's `checks/`. |
 
-**The two stale copies are named by path on purpose**, so that finding one is not mistaken for finding a source. Neither has the fixes this copy carries.
+**The two stale copies are named by path on purpose**, so that finding one is not mistaken for finding a source. Neither has the fixes this repository's copy carries.
 
 ## Variables
 
@@ -119,4 +119,4 @@ A required value that is unset stops the script and names what is missing, rathe
 
 ## This directory is the source
 
-Edit the copy here and run it from here. A copy found in the capture is an artifact of when it ran, not a place to make a change.
+Edit the copy in this repository and run it from this repository. A copy found in the capture is an artifact of when it ran, not a place to make a change.

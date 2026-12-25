@@ -84,7 +84,7 @@ The other property worth knowing belongs to the generator rather than to the con
 
 **Adding a URL.** Real traffic finds what the lists missed. When a server log shows a 404 for an address that should work, append it to the appropriate list and add a redirect rule or map entry to cover it. The lists are append-only, per Directionality below.
 
-**Regenerating the maps.** The generator is [`capture/build_redirects.py`][capture-build-redirects], and it lives there rather than here because it generates rather than gates. [`capture/README.md`][capture-readme] covers how to run it and how it chooses its input.
+**Regenerating the maps.** The generator is [`scripts/build_redirects.py`][scripts-build-redirects], and it lives there rather than here because it generates rather than gates. [`capture/README.md`][capture-readme] covers how to run it and how it chooses its input.
 
 **Checking a count.** Every count above is derivable from the files, so check rather than trust:
 
@@ -185,7 +185,6 @@ Three traps in that adjudication, each of which produced a wrong answer first an
 
 <!-- Repo -->
 
-[capture-build-redirects]: ../capture/build_redirects.py
 [caddy-dockerfile]: ./caddy/Dockerfile
 [capture-readme]: ../capture/README.md
 [csp-browser-gate]: ./csp_browser_gate.py
@@ -199,3 +198,4 @@ Three traps in that adjudication, each of which produced a wrong answer first an
 [url-parity-gate]: ./url_parity_gate.py
 [deploy-readme-redirects]: ../deploy/README.md#how-the-redirects-are-expressed
 [deploy-readme-security-headers]: ../deploy/README.md#security-headers
+[scripts-build-redirects]: ../scripts/build_redirects.py

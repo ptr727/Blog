@@ -4,9 +4,8 @@
 Reads the export and the capture inventory, which live outside this repo, and writes the
 committed maps under deploy/maps/. See capture/README.md for when to run it.
 
-The capture directory comes from CAPTURE_ROOT, and a first argument wins over it. This
-generates rather than gates, which is why it sits in capture/ beside the other scripts
-that read the capture rather than in checks/ beside the gates.
+The capture directory comes from CAPTURE_ROOT, and a first argument wins over it. It
+generates rather than gates, so it sits in scripts/ with the other tools run on demand.
 """
 
 import argparse
@@ -15,6 +14,8 @@ import pathlib
 import re
 import sys
 import xml.etree.ElementTree as ET
+
+import interrupt
 
 NS = {"wp": "http://wordpress.org/export/1.2/"}
 
@@ -40,20 +41,23 @@ BLOGGER_ALIASES = {
 # Named here rather than hand-edited into the generated map, because the map is rewritten from the capture and a hand edit does not survive.
 # /osd.xml/ stays out deliberately.
 # It was the old platform's OpenSearch description and this site emits no such file, so the home page remains the honest destination for it.
-FIXED_DESTINATIONS = {"/robots.txt/": "/robots.txt", "/viljoen-family/": "https://viljoen.family/"}
+FIXED_DESTINATIONS = {
+    "/robots.txt/": "/robots.txt",
+    "/viljoen-family/": "https://viljoen.family/",
+}
 
 
-def text(el, path):
+def text(el: ET.Element, path: str) -> str:
     node = el.find(path, NS)
     return node.text if node is not None and node.text else ""
 
 
-def path_of(url):
+def path_of(url: str) -> str:
     """Strip the scheme and host, leaving a rooted path with a trailing slash."""
     return re.sub(r"^https?://[^/]+", "", url).rstrip("/") + "/"
 
 
-def blogger_truncate(slug, limit=BLOGGER_SLUG_LIMIT):
+def blogger_truncate(slug: str, limit: int = BLOGGER_SLUG_LIMIT) -> str:
     """Join the slug's words while the result stays within `limit` characters."""
     out = ""
     for word in slug.split("-"):
@@ -64,30 +68,41 @@ def blogger_truncate(slug, limit=BLOGGER_SLUG_LIMIT):
     return out
 
 
-def write_map(path, pairs):
+def write_map(path: pathlib.Path, pairs: list[tuple[str, str]]) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(f"{k} {v}\n" for k, v in pairs), encoding="utf-8")
+    rows = "".join(f"{k} {v}\n" for k, v in pairs)
+    interrupt.replace(path, rows.encode("utf-8"), ".build-redirects-")
     return len(pairs)
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     # CAPTURE_ROOT is the default and an argument wins over it, the same shape DEPLOY_ROOT uses.
     # Unset and unsupplied is refused rather than guessed: a wrong-but-plausible capture yields maps that are empty and indistinguishable from working ones.
     # --print-export names the selected export and writes nothing.
     # The run-wp2hugo.sh script calls it rather than reimplementing the choice, so the conversion and the maps are provably built from the same file.
     # A shell reimplementation cannot match this anyway: the test is that ONE item carries both post_type=post and status=publish, and two greps over a whole file would accept a media-only export that happens to contain both words.
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
-    parser.add_argument("--print-export", action="store_true", help="name the selected export and write nothing")
-    parser.add_argument("capture", nargs="?", help="the capture directory, else CAPTURE_ROOT")
+    parser.add_argument(
+        "--print-export",
+        action="store_true",
+        help="name the selected export and write nothing",
+    )
+    parser.add_argument(
+        "capture", nargs="?", help="the capture directory, else CAPTURE_ROOT"
+    )
     args = parser.parse_args(argv)
-    print_export = args.print_export
-    root = args.capture or os.environ.get("CAPTURE_ROOT", "")
-    if not root:
+    print_export: bool = args.print_export
+    given: str | None = args.capture
+    chosen = given or os.environ.get("CAPTURE_ROOT", "")
+    if not chosen:
         parser.print_usage(sys.stderr)
-        print("CAPTURE_ROOT is not set and no capture directory was given", file=sys.stderr)
+        print(
+            "CAPTURE_ROOT is not set and no capture directory was given",
+            file=sys.stderr,
+        )
         print("see .secrets/example.env and ENVIRONMENT.md", file=sys.stderr)
         return 2
-    capture = pathlib.Path(root)
+    capture = pathlib.Path(chosen)
     out = REPO / "deploy" / "maps"
 
     # An account holds several exports, and a media-only one carries the attachments but no posts.
@@ -95,17 +110,23 @@ def main(argv=None):
     # Selection is by content, and an ambiguous result aborts rather than guesses.
     candidates = sorted(capture.glob("export/raw/**/*.xml"))
     if not candidates:
-        print(f"no WordPress export XML found under {capture}/export/raw", file=sys.stderr)
+        print(
+            f"no WordPress export XML found under {capture}/export/raw", file=sys.stderr
+        )
         return 1
-    with_posts = []
+    with_posts: list[tuple[pathlib.Path, ET.Element]] = []
     for path in candidates:
         tree = ET.parse(path).getroot()
         if any(
-            text(i, "wp:post_type") == "post" and text(i, "wp:status") == "publish" for i in tree.iter("item")
+            text(i, "wp:post_type") == "post" and text(i, "wp:status") == "publish"
+            for i in tree.iter("item")
         ):
             with_posts.append((path, tree))
     if len(with_posts) != 1:
-        print(f"expected exactly 1 export containing published posts, found {len(with_posts)}:", file=sys.stderr)
+        print(
+            f"expected exactly 1 export containing published posts, found {len(with_posts)}:",
+            file=sys.stderr,
+        )
         for path, _ in with_posts:
             print(f"  {path}", file=sys.stderr)
         return 1
@@ -115,7 +136,10 @@ def main(argv=None):
         return 0
     print(f"export: {src}")
 
-    posts, attachments, blogger, terms = {}, [], [], []
+    posts: dict[str, str] = {}
+    attachments: list[tuple[str, str]] = []
+    blogger: list[tuple[str, str, str, str]] = []
+    terms: list[tuple[str, str]] = []
     for item in root.iter("item"):
         pid = text(item, "wp:post_id")
         ptype = text(item, "wp:post_type")
@@ -126,12 +150,28 @@ def main(argv=None):
             # Any blogger_* postmeta marks a post from before the move off Blogger.
             # The permalink value is a numeric post id rather than a path, which keys the post's comment feed.
             # The old path is rebuilt from the publish date and the slug.
-            meta = {text(m, "wp:meta_key"): text(m, "wp:meta_value") for m in item.findall("wp:postmeta", NS)}
+            meta = {
+                text(m, "wp:meta_key"): text(m, "wp:meta_value")
+                for m in item.findall("wp:postmeta", NS)
+            }
             if ptype == "post" and any(k.startswith("blogger_") for k in meta):
-                blogger_id = next(v for k, v in meta.items() if k.startswith("blogger_") and k.endswith("_permalink"))
-                blogger.append((text(item, "wp:post_date"), text(item, "wp:post_name"), blogger_id, posts[pid]))
+                blogger_id = next(
+                    v
+                    for k, v in meta.items()
+                    if k.startswith("blogger_") and k.endswith("_permalink")
+                )
+                blogger.append(
+                    (
+                        text(item, "wp:post_date"),
+                        text(item, "wp:post_name"),
+                        blogger_id,
+                        posts[pid],
+                    )
+                )
         elif ptype == "attachment":
-            attachments.append((text(item, "wp:post_name"), text(item, "wp:post_parent")))
+            attachments.append(
+                (text(item, "wp:post_name"), text(item, "wp:post_parent"))
+            )
 
     for tag in root.iter("{http://wordpress.org/export/1.2/}tag"):
         terms.append((text(tag, "wp:tag_slug"), "tag"))
@@ -139,10 +179,12 @@ def main(argv=None):
         terms.append((text(cat, "wp:category_nicename"), "category"))
 
     # --- p-ids.map : /?p=<id> -> permalink
-    n_pids = write_map(out / "p-ids.map", sorted(posts.items(), key=lambda kv: int(kv[0])))
+    n_pids = write_map(
+        out / "p-ids.map", sorted(posts.items(), key=lambda kv: int(kv[0]))
+    )
 
     # --- blogger.map : /YYYY/MM/<slug>.html and /feeds/<id>/comments/default -> permalink, both slug forms
-    bmap = {}
+    bmap: dict[str, str] = {}
     truncated = 0
     for date, name, blogger_id, dest in blogger:
         prefix = f"/{date[:4]}/{date[5:7]}"
@@ -161,15 +203,15 @@ def main(argv=None):
     # A term the generator does not build is itself a redirect, so pointing a label at one chains them.
     # Reading the render list also resolves a slug that exists as both a tag and a category.
     # Map lookups are case-sensitive, so each slug is emitted alongside a capitalized variant.
-    rendered = set()
+    rendered: set[tuple[str, str]] = set()
     for line in (CHECKS / "golden-urls.txt").read_text(encoding="utf-8").splitlines():
         if m := re.match(r"^/(tag|category)/([^/]+)/$", line.strip()):
             rendered.add((m.group(2), m.group(1)))
-    destinations = {}
+    destinations: dict[str, str] = {}
     for slug, kind in sorted(set(terms)):
         if slug and (slug, kind) in rendered:
             destinations[slug] = f"/{kind}/{slug}/"
-    labels = {}
+    labels: dict[str, str] = {}
     for slug, dest in destinations.items():
         labels[slug] = dest
         # Capitalizing a slug that starts with a digit changes nothing, yielding one entry instead of two.
@@ -180,7 +222,7 @@ def main(argv=None):
     # WordPress keeps a taxonomy term alive once created and answers an empty one with a 200 page.
     # Hugo builds a term page only where posts exist, so an empty term would become a hard 404.
     # Each redirects to the same-named category where one exists, otherwise to the archive index.
-    empty_terms = {}
+    empty_terms: dict[str, str] = {}
     for slug, kind in sorted(set(terms)):
         if slug and (slug, kind) not in rendered:
             counterpart = f"/category/{slug}/"
@@ -201,7 +243,11 @@ def main(argv=None):
     )
     # The repo's list, not the capture's, which is a frozen snapshot from before the contract grew.
     redirects = (CHECKS / "redirect-urls.txt").read_text(encoding="utf-8").splitlines()
-    needed = [u for u in (line.strip() for line in redirects) if u and u.count("/") == 2 and not covered.match(u)]
+    needed = [
+        u
+        for u in (line.strip() for line in redirects)
+        if u and u.count("/") == 2 and not covered.match(u)
+    ]
 
     # Attachments with a real post_parent resolve directly.
     by_slug = {s: posts[p] for s, p in attachments if s and p in posts}
@@ -209,7 +255,7 @@ def main(argv=None):
     # An unattached attachment carries no parent, which is why it appears as a bare one-segment URL.
     # The export cannot resolve it, but the media inventory records which post embeds the file.
     # Recovering the parent that way lands a visitor on the post that showed the image.
-    file_to_post = {}
+    file_to_post: dict[str, str] = {}
     inv = capture / "inventory" / "media-urls.tsv"
     if inv.exists():
         for line in inv.read_text(encoding="utf-8").splitlines()[1:]:
@@ -219,7 +265,9 @@ def main(argv=None):
                 stem = re.sub(r"-\d{2,4}x\d{2,4}$", "", stem)
                 file_to_post.setdefault(stem, re.sub(r"^https?://[^/]+", "", parts[3]))
 
-    resolved, via_parent, via_media, orphan = [], 0, 0, []
+    resolved: list[tuple[str, str]] = []
+    orphan: list[str] = []
+    via_parent, via_media = 0, 0
     for u in needed:
         slug = u.strip("/")
         if u in FIXED_DESTINATIONS:
@@ -244,7 +292,11 @@ def main(argv=None):
         "labels.map": (n_labels, 380),
         "slugs.map": (n_slugs, 100),
     }
-    failed = [f"{name}: {count} entries, expected at least {floor}" for name, (count, floor) in floors.items() if count < floor]
+    failed = [
+        f"{name}: {count} entries, expected at least {floor}"
+        for name, (count, floor) in floors.items()
+        if count < floor
+    ]
     if failed:
         print("map generation collapsed:", file=sys.stderr)
         for line in failed:
@@ -252,12 +304,20 @@ def main(argv=None):
         return 1
 
     print(f"p-ids.map   : {n_pids} entries  (/?p=<id> -> permalink)")
-    print(f"blogger.map : {n_blogger} entries  ({truncated} posts also mapped under a truncated Blogger slug, {len(BLOGGER_ALIASES)} aliases, {len(blogger)} comment feeds)")
-    print(f"labels.map  : {n_labels} entries  ({n_terms} terms, each with a capitalized variant)")
-    print(f"terms.map   : {n_empty} entries  (term archives WordPress serves that Hugo will not build)")
+    print(
+        f"blogger.map : {n_blogger} entries  ({truncated} posts also mapped under a truncated Blogger slug, {len(BLOGGER_ALIASES)} aliases, {len(blogger)} comment feeds)"
+    )
+    print(
+        f"labels.map  : {n_labels} entries  ({n_terms} terms, each with a capitalized variant)"
+    )
+    print(
+        f"terms.map   : {n_empty} entries  (term archives WordPress serves that Hugo will not build)"
+    )
     print(f"slugs.map   : {n_slugs} entries")
     print(f"              {via_parent:3} via WXR post_parent")
-    print(f"              {via_media:3} via the media inventory (unattached, file is embedded in a post)")
+    print(
+        f"              {via_media:3} via the media inventory (unattached, file is embedded in a post)"
+    )
     print(f"              {len(orphan):3} unresolvable -> /")
     if orphan:
         print("\n  unresolvable:")
@@ -267,4 +327,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    interrupt.finish(*interrupt.run(main))

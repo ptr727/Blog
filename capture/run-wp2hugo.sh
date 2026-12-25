@@ -58,7 +58,7 @@ CAPTURE_ROOT="$(cd "$CAPTURE_ROOT" && pwd)"
 export CAPTURE_ROOT
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export_xml="$("$here/build_redirects.py" --print-export)"
+export_xml="$("$here/../scripts/build_redirects.py" --print-export)"
 echo "==> export: $export_xml"
 
 cd "$CAPTURE_ROOT"
