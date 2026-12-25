@@ -1,6 +1,6 @@
 """Run run-wp2hugo.sh against stubs and assert that only a refused argument leaves with 64.
 
-The script runs from a scratch copy beside a stub build_redirects.py. So the export it names is a
+The script runs from a scratch copy, with a stub build_redirects.py in the sibling scripts/. So the export it names is a
 constructed path, and nothing reads a real capture. A stub wp2hugo comes ahead of the real one on
 PATH. It exits with the status WP2HUGO_STATUS names, so the test sees how the script reports a
 converter failing with 64.
@@ -31,16 +31,16 @@ class RunWp2hugoStatusTests(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         base = pathlib.Path(scratch.name)
-        capture, stubs, root, home = (
-            base / name for name in ("capture", "stubs", "root", "home")
+        capture, scripts, stubs, root, home = (
+            base / name for name in ("capture", "scripts", "stubs", "root", "home")
         )
-        for directory in (capture, stubs, root, home):
+        for directory in (capture, scripts, stubs, root, home):
             directory.mkdir()
 
         self.script = capture / pathlib.PurePosixPath(SCRIPT).name
         shutil.copy2(REPO / SCRIPT, self.script)
         for name, body in STUBS.items():
-            stub = (capture if name.endswith(".py") else stubs) / name
+            stub = (scripts if name.endswith(".py") else stubs) / name
             stub.write_text(body)
             stub.chmod(0o755)
 

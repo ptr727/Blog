@@ -34,7 +34,6 @@ BEFORE_FLAG = {
 NO_REQUIRED_ARGUMENT = frozenset(
     {
         "capture/build_golden.py",
-        "capture/build_redirects.py",
         "capture/classify.py",
         "capture/clean_content.py",
         "capture/enumerate_media.py",
@@ -48,6 +47,7 @@ NO_REQUIRED_ARGUMENT = frozenset(
         "checks/media_redactions_gate.py",
         "checks/text_pii_gate.py",
         "deploy/make-release.sh",
+        "scripts/build_redirects.py",
         "scripts/normalize_media.py",
         "scripts/normalize_text.py",
         "scripts/redact_media.py",
