@@ -9,15 +9,13 @@ generates rather than gates, so it sits in scripts/ with the other tools run on 
 """
 
 import argparse
-import contextlib
 import os
 import pathlib
 import re
-import signal
 import sys
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
-from types import FrameType
+
+import interrupt
 
 NS = {"wp": "http://wordpress.org/export/1.2/"}
 
@@ -71,14 +69,9 @@ def blogger_truncate(slug: str, limit: int = BLOGGER_SLUG_LIMIT) -> str:
 
 
 def write_map(path: pathlib.Path, pairs: list[tuple[str, str]]) -> int:
-    """Write through a scratch file, so the map holds either its old rows or the new ones."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    scratch = path.with_name(f".build-redirects-{path.name}")
-    try:
-        scratch.write_text("".join(f"{k} {v}\n" for k, v in pairs), encoding="utf-8")
-        os.replace(scratch, path)
-    finally:
-        scratch.unlink(missing_ok=True)
+    rows = "".join(f"{k} {v}\n" for k, v in pairs)
+    interrupt.replace(path, rows.encode("utf-8"), ".build-redirects-")
     return len(pairs)
 
 
@@ -333,46 +326,5 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def install_handlers(received: list[int]) -> Callable[[int, FrameType | None], None]:
-    """Route SIGINT and SIGTERM to one KeyboardInterrupt, recording the first."""
-
-    def on_signal(signum: int, frame: FrameType | None) -> None:
-        if received or (frame is not None and frame.f_code is on_signal.__code__):
-            return
-        received.append(signum)
-        raise KeyboardInterrupt
-
-    signal.signal(signal.SIGTERM, on_signal)
-    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
-        signal.signal(signal.SIGINT, on_signal)
-    return on_signal
-
-
-def end_by(signum: int) -> None:
-    """Name the signal and die by it, so a calling shell stops too."""
-    with contextlib.suppress(OSError):
-        sys.stdout.flush()
-    with contextlib.suppress(OSError):
-        print(f"Interrupted by {signal.Signals(signum).name}.", file=sys.stderr)
-    with contextlib.suppress(OSError):
-        sys.stderr.flush()
-    if sys.platform == "win32":
-        os._exit(130)
-    signal.signal(signum, signal.SIG_DFL)
-    os.kill(os.getpid(), signum)
-    os._exit(128 + signum)
-
-
-def run() -> None:
-    received: list[int] = []
-    try:
-        install_handlers(received)
-        status = main()
-    except KeyboardInterrupt:
-        end_by(received[0] if received else signal.SIGINT)
-    else:
-        sys.exit(status)
-
-
 if __name__ == "__main__":
-    run()
+    interrupt.finish(*interrupt.run(main))

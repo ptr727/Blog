@@ -344,7 +344,7 @@ end_of_line = unset
 insert_final_newline = false
 trim_trailing_whitespace = false
 
-# Trailing whitespace is significant to the parse, and the generator owns the formatting.
+# Trailing whitespace is significant to the parse, and scripts/build_redirects.py owns the formatting.
 [deploy/maps/*.map]
 trim_trailing_whitespace = false
 insert_final_newline = true

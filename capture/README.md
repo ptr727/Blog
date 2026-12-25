@@ -41,7 +41,7 @@ Two downloads from the WordPress account, both from Tools then Export.
 
 ## Rebuilding from the exports
 
-In order. Each Python step is a dry run by default and takes `--apply` to write.
+In order. Each Python step under `capture/` is a dry run by default and takes `--apply` to write. The map generator has no dry run.
 
 Everything here is standard library except `clean_content.py`, which needs PyYAML to read front matter. It names the package if it is missing rather than raising an import error.
 

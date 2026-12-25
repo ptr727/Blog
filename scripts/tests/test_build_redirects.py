@@ -224,8 +224,10 @@ def hold(source, target):
     time.sleep(60)
 
 os.replace = hold
-build.main = lambda: build.write_map(repo / "maps" / "a.map", [("new", "/")])
-build.run()
+def main():
+    return build.write_map(repo / "maps" / "a.map", [("new", "/")])
+
+build.interrupt.finish(*build.interrupt.run(main))
 """
 
 
@@ -260,7 +262,7 @@ class InterruptTests(unittest.TestCase):
                         proc.kill()
                         proc.wait()
                 self.assertEqual(proc.returncode, -signum, (out, err))
-                self.assertIn(f"Interrupted by {signum.name}.", err.decode())
+                self.assertIn(f"Interrupted by {signum.name}.", out.decode())
                 self.assertNotIn(b"Traceback", err)
                 self.assertEqual([p.name for p in maps.iterdir()], ["a.map"])
                 self.assertEqual((maps / "a.map").read_text(), "old /\n")
