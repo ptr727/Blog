@@ -55,7 +55,7 @@ capture/localize_external.py --apply          # pull the hotlinked images local
 scripts/build_redirects.py                    # regenerate deploy/maps/
 ```
 
-`build_redirects.py` is the only one that writes into this repository, and what it writes is committed. The other four write into the capture. It sits in [`scripts/`](../scripts/) rather than here because it is not finished, so it is typed and tested like the other tools there.
+`build_redirects.py` is the only one that writes into this repository, and what it writes is committed. The other four write into the capture. It sits in [`scripts/`](../scripts/) rather than here because it is still maintained, unlike the retired one-shot tools here. It is therefore typed and tested like the other tools there.
 
 **The export is selected by content, never by filename.** An account holds several exports and a media-only one carries the attachments and no posts, so a glob would choose by filesystem order and converting the wrong one yields a site that builds and is empty. `build_redirects.py` makes the choice, and `run-wp2hugo.sh` asks it with `--print-export` rather than repeating the logic, so the conversion and the maps are provably built from the same file.
 
@@ -117,6 +117,6 @@ A required value that is unset stops the script and names what is missing, rathe
 
 `CAPTURE_SOURCE_URL` is the **old** platform. It holds the same string as `SITE_BASE_URL` after the cutover and means something different, so merging the two would point a verification run at the new site while every check still passed.
 
-## This directory is the source
+## This repository is the source
 
 Edit the copy in this repository and run it from this repository. A copy found in the capture is an artifact of when it ran, not a place to make a change.
