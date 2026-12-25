@@ -37,7 +37,10 @@ def run(main: Callable[[], int]) -> tuple[int, int]:
     except KeyboardInterrupt:
         signum = received[0] if received else signal.SIGINT
         with contextlib.suppress(OSError):
-            print(f"Interrupted by {signal.Signals(signum).name}.")
+            sys.stdout.flush()
+        # Stderr, since a caller may capture stdout as data.
+        with contextlib.suppress(OSError):
+            print(f"Interrupted by {signal.Signals(signum).name}.", file=sys.stderr)
         return 128 + signum, signum
 
 

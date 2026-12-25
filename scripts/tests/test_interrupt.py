@@ -2,6 +2,7 @@
 
 import pathlib
 import signal
+import subprocess
 import sys
 import unittest
 from types import FrameType
@@ -10,6 +11,23 @@ from unittest import mock
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS))
 import interrupt
+
+
+class ExitTests(unittest.TestCase):
+    def test_uninterrupted_run_exits_with_what_main_returned(self) -> None:
+        for status in (0, 1, 2):
+            driver = (
+                "import sys; sys.path.insert(0, sys.argv[1]); import interrupt; "
+                f"interrupt.finish(*interrupt.run(lambda: {status}))"
+            )
+            with self.subTest(status=status):
+                done = subprocess.run(
+                    [sys.executable, "-c", driver, str(SCRIPTS)],
+                    check=False,
+                    capture_output=True,
+                    timeout=30,
+                )
+                self.assertEqual((done.returncode, done.stderr), (status, b""))
 
 
 class HandlerTests(unittest.TestCase):

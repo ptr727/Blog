@@ -500,7 +500,7 @@ class InterruptTests(unittest.TestCase):
                         proc.kill()
                         proc.wait()
                 self.assertEqual(proc.returncode, -signum, (out, err))
-                self.assertIn(f"Interrupted by {signum.name}.", out.decode())
+                self.assertIn(f"Interrupted by {signum.name}.", err.decode())
                 self.assertNotIn(b"Traceback", err)
                 self.assertEqual(list(repo.rglob(".redact-*")), [])
                 self.assertEqual((repo / "static" / "a.jpg").read_bytes(), data)
