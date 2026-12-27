@@ -184,9 +184,9 @@ Every configuration value is described in [ENVIRONMENT.md][environment]. The dep
 
 ## Questions or Issues
 
-To discuss a post, use [Discussions][discussions-link], which the footer of every page on both sites links. The site itself carries no comment system, deliberately: comments on the old platform were closed years ago, and a static site has nowhere to put them without adding a third-party service that outlives its usefulness. Discussions gives a reader somewhere to respond without the site taking on a moving part.
+To discuss a post, ask a question, or suggest an idea, use [Discussions][discussions-link]. The footer of every page on both sites links there. The site itself carries no comment system, deliberately. Comments on the old platform were closed years ago. A static site has nowhere to put them without adding a third-party service that outlives its usefulness. Discussions gives a reader somewhere to respond without the site taking on a moving part.
 
-For a defect in the site or the tooling, such as a broken link, a missing redirect, or a page that renders wrongly, open an [Issue][issues-link].
+For a defect in the site or the tooling, open an [Issue][issues-link]. Examples are a broken link, a missing redirect, and a page that renders wrongly. See [`CONTRIBUTING.md`][contributing] for what a report needs.
 
 ## Development Environment Setup
 
@@ -280,6 +280,7 @@ Licensed under the [MIT License][license]\
 [capture-readme]: ./capture/README.md
 [checks]: ./checks/
 [content]: ./CONTENT.md
+[contributing]: ./CONTRIBUTING.md
 [deploy]: ./deploy/
 [deploy-readme]: ./deploy/README.md
 [env-example]: ./.secrets/example.env
