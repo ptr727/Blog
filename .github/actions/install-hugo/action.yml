@@ -32,8 +32,9 @@ runs:
           "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/${deb}"
         echo "${HUGO_SHA256}  ${deb}" | sha256sum --check --strict
         sudo dpkg --install "$deb"
-        hugo version
-        hugo version | grep -q extended || {
+        installed_version=$(hugo version)
+        echo "$installed_version"
+        [[ "$installed_version" == *extended* ]] || {
           echo "::error::Hugo reports a non-extended build, which cannot process this site's SCSS."
           exit 1
         }
