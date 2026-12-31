@@ -21,6 +21,7 @@ pythonPlatform = "Linux"
 typeCheckingMode = "standard"
 
 [tool.pytest.ini_options]
+tmp_path_retention_policy = "failed"
 addopts = ["--cov=."]
 testpaths = ["tests"]
 
