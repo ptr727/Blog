@@ -94,7 +94,7 @@ A **missing** URL is a failure. An **extra** URL is reported and is not. New pos
 
 Rank findings most severe first, each with a `file:line` or a command and its output as evidence. A finding without evidence is an opinion.
 
-State a verdict: **operational** when every applicable check passes, or **not operational** when any does not. A partial pass is not operational. Record any residual delta rather than leaving it in a session that ends.
+State a verdict: **conformant** when every applicable check passes, or **not conformant** when any does not. A partial pass is not conformant. Record any residual delta rather than leaving it in a session that ends.
 
 Where a rule appears wrong rather than merely unmet, report the discrepancy rather than working around it locally. A local exception to a shared rule is drift that no later audit can distinguish from an oversight.
 
