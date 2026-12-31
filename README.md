@@ -17,6 +17,8 @@ The blog's public address is [blog.insanegenius.com][blog-link].
 
 ### Releases <!-- omit from toc -->
 
+Releases ship on demand.
+
 [![GitHub Release][release-version-shield]][releases-link]\
 [![GitHub Pre-Release][pre-release-version-shield]][releases-link]
 
@@ -245,6 +247,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [pytest-cov][pytest-cov-link]: Coverage plugin for pytest.
 - [PyYAML][pyyaml-link]: YAML parser for Python.
 - [Qodo][qodo-link]: AI code review service.
+- [rsync][rsync-link]: File synchronization and transfer tool.
 - [ruff][ruff-link]: Python linter and formatter.
 - [ShellCheck][shellcheck-link]: Shell script linter.
 - [shfmt][shfmt-link]: Shell script formatter.
@@ -335,6 +338,7 @@ Licensed under the [MIT License][license]\
 [pytest-link]: https://docs.pytest.org/
 [pyyaml-link]: https://pyyaml.org/
 [qodo-link]: https://www.qodo.ai/
+[rsync-link]: https://rsync.samba.org/
 [ruff-link]: https://docs.astral.sh/ruff/
 [shellcheck-link]: https://www.shellcheck.net/
 [shfmt-link]: https://github.com/mvdan/sh
